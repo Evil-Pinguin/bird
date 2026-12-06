@@ -142,3 +142,30 @@ defineSection({
   levels: ['clap-2', 'clap-3', 'clap-5'],
   cardSelector: '#scene .clapbird',
 });
+
+test.describe('Уровень-тень', () => {
+  test('подпись спрятана, ошибка не раскрывает ответ', async ({ page }) => {
+    await openApp(page);
+    const index = await page.evaluate(
+      () => window.__APP__.levels.findIndex((l) => l.id === 'shadow')
+    );
+    await gotoLevel(page, index);
+
+    const secret = await page.evaluate(() => {
+      const card = document.querySelector('#scene .piccard[data-bird]');
+      const lbl = card.querySelector('.lbl');
+      return { text: lbl.textContent.trim(), opacity: getComputedStyle(lbl).opacity };
+    });
+    expect(secret.text.length, 'подпись есть в разметке для озвучки').toBeGreaterThan(2);
+    expect(Number(secret.opacity), 'но она не видна').toBe(0);
+
+    const wrong = page.locator('#scene .piccard[data-answer="0"]').first();
+    await wrong.click({ force: true });
+    await expect(page.locator('#status')).toContainText('Ничего страшного');
+    const stillHidden = await page.evaluate(() => {
+      const lbls = [...document.querySelectorAll('#scene .piccard .lbl')];
+      return lbls.every((l) => Number(getComputedStyle(l).opacity) === 0);
+    });
+    expect(stillHidden, 'после ошибки ответ всё ещё скрыт').toBe(true);
+  });
+});
