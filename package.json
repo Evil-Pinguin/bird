@@ -1,0 +1,28 @@
+{
+  "name": "wintering-birds",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Evil-Pinguin/bird.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/Evil-Pinguin/bird/issues"
+  },
+  "homepage": "https://github.com/Evil-Pinguin/bird#readme",
+  "private": "true",
+  "dependencies": {
+    "@ffmpeg-installer/ffmpeg": "^1.1.0",
+    "@fontsource/nunito": "^5.3.0",
+    "@playwright/test": "^1.65.2",
+    "@sparticuz/chromium": "^158.0.0",
+    "sharp": "^0.35.6"
+  }
+}

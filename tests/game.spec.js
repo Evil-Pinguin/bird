@@ -1,0 +1,186 @@
+// Общие тесты: старт, сборка, настройки, навигация, финал.
+const { test, expect } = require('@playwright/test');
+const { openApp, gotoLevel } = require('./helpers');
+
+test.describe('Стартовый экран', () => {
+  test('показывает название, витрину птиц и разделы', async ({ page }) => {
+    await openApp(page);
+    await expect(page.locator('#screen-start h1')).toHaveText('Зимующие птицы');
+    await expect(page.locator('#showcase .piccard')).toHaveCount(10);
+    await expect(page.locator('#sections .section')).toHaveCount(7);
+    await expect(page.locator('#start-all')).toContainText('ВСЕ 22 УРОВНЕЙ ПО ПОРЯДКУ');
+  });
+
+  test('кнопка «Все уровни» запускает уровни по порядку', async ({ page }) => {
+    await openApp(page);
+    await page.click('#start-all');
+    await expect(page.locator('#screen-level')).toHaveClass(/is-active/);
+    await expect(page.locator('#progress-text')).toHaveText('1 / 22');
+    expect(await page.getAttribute('#scene', 'data-level')).toBe('same');
+  });
+
+  test('каждый раздел открывает свой первый уровень', async ({ page }) => {
+    await openApp(page);
+    const sections = await page.evaluate(() =>
+      window.__CONTENT__.SECTIONS.map((s) => ({
+        id: s.id,
+        first: window.__CONTENT__.LEVELS.find((l) => l.section === s.id).id,
+      }))
+    );
+    for (const section of sections) {
+      await openApp(page);
+      await page.click(`[data-section="${section.id}"]`);
+      await page.waitForFunction(
+        (id) => document.querySelector('#scene').dataset.level === id,
+        section.first
+      );
+      expect(await page.getAttribute('#scene', 'data-level')).toBe(section.first);
+    }
+  });
+});
+
+test.describe('Метка сборки', () => {
+  test('видна на старте и совпадает после перезагрузки', async ({ page }) => {
+    await openApp(page);
+    const label = page.locator('#build');
+    await expect(label).toBeVisible();
+    const before = (await label.textContent()).trim();
+    expect(before).toMatch(/^v\d+ · \d{2}\.\d{2}\.\d{4} \d{2}:\d{2}$/);
+
+    await page.reload({ waitUntil: 'load' });
+    await page.waitForFunction(() => document.documentElement.dataset.ready === '1');
+    const after = (await page.locator('#build').textContent()).trim();
+    expect(after).toBe(before);
+
+    const meta = await page.getAttribute('meta[name="build"]', 'content');
+    expect(meta).toBe(before);
+  });
+});
+
+test.describe('Настройки', () => {
+  test('скорость речи 0.72 / 0.82 / 1.0 сохраняется', async ({ page }) => {
+    await openApp(page);
+    await page.click('#start-settings');
+    await expect(page.locator('#settings')).toBeVisible();
+    await page.click('#set-speed [data-rate="0.72"]');
+    await page.click('#set-done');
+    expect(await page.evaluate(() => window.__APP__.state.settings.rate)).toBe(0.72);
+
+    await page.reload({ waitUntil: 'load' });
+    await page.waitForFunction(() => document.documentElement.dataset.ready === '1');
+    expect(await page.evaluate(() => window.__APP__.state.settings.rate)).toBe(0.72);
+  });
+
+  test('подписи выключаются и не мешают', async ({ page }) => {
+    await openApp(page);
+    await page.click('#start-settings');
+    await page.click('[data-toggle="labels"]');
+    await page.click('#set-done');
+    await expect(page.locator('body')).toHaveClass(/no-labels/);
+    await expect(page.locator('#showcase .lbl').first()).toBeHidden();
+  });
+
+  test('прыжок к уровню открывает нужный уровень', async ({ page }) => {
+    await openApp(page);
+    await page.click('#start-settings');
+    await page.click('#set-jump [data-jump="17"]');
+    await page.waitForFunction(() => document.querySelector('#scene').dataset.level === 'story-tit');
+    expect(await page.getAttribute('#scene', 'data-level')).toBe('story-tit');
+  });
+});
+
+test.describe('Навигация уровня', () => {
+  test('«ДАЛЬШЕ» ведёт к следующему вопросу, «Назад» — к предыдущему', async ({ page }) => {
+    await openApp(page);
+    await page.evaluate(() => window.__APP__.startQueue([0, 1, 2]));
+    await expect(page.locator('#progress-text')).toHaveText('1 / 3');
+    await page.evaluate(() => window.__APP__.solveCurrent());
+    await page.click('#btn-next');
+    await expect(page.locator('#progress-text')).toHaveText('2 / 3');
+    await page.click('#lv-back');
+    await expect(page.locator('#progress-text')).toHaveText('1 / 3');
+  });
+
+  test('«Пропустить» не блокирует прогресс', async ({ page }) => {
+    await openApp(page);
+    await page.evaluate(() => window.__APP__.startQueue([0, 1]));
+    await page.click('#btn-skip');
+    await expect(page.locator('#btn-next')).toBeVisible();
+    await page.click('#btn-next');
+    await expect(page.locator('#progress-text')).toHaveText('2 / 2');
+  });
+
+  test('последний уровень завершается финальным экраном со звёздами', async ({ page }) => {
+    await openApp(page);
+    await page.evaluate(() => window.__APP__.startQueue([0]));
+    await page.evaluate(() => window.__APP__.solveCurrent());
+    await expect(page.locator('#btn-next')).toContainText('ЗАВЕРШИТЬ');
+    await page.click('#btn-next');
+    await expect(page.locator('#screen-final')).toHaveClass(/is-active/);
+    await expect(page.locator('#final-title')).toHaveText('Молодец!');
+    await expect(page.locator('#final-stars svg')).toHaveCount(3);
+    await expect(page.locator('#final-parade .piccard')).toHaveCount(10);
+  });
+
+  test('после финала «Ещё раз» запускает тот же набор заново', async ({ page }) => {
+    await openApp(page);
+    await page.evaluate(() => window.__APP__.startQueue([0, 1]));
+    await page.evaluate(() => window.__APP__.skipLevel());
+    await page.click('#btn-next');
+    await page.evaluate(() => window.__APP__.skipLevel());
+    await page.click('#btn-next');
+    await expect(page.locator('#screen-final')).toHaveClass(/is-active/);
+    await page.click('#final-again');
+    await expect(page.locator('#progress-text')).toHaveText('1 / 2');
+  });
+
+  test('дом возвращает на старт', async ({ page }) => {
+    await openApp(page);
+    await page.evaluate(() => window.__APP__.startQueue([0]));
+    await page.click('#lv-home');
+    await expect(page.locator('#screen-start')).toHaveClass(/is-active/);
+    await expect(page.locator('#build')).toBeVisible();
+  });
+});
+
+test.describe('Нет прокрутки', () => {
+  const sizes = [
+    [1180, 820],
+    [1024, 768],
+    [1366, 768],
+    [820, 1180],
+    [390, 844],
+  ];
+  for (const [w, h] of sizes) {
+    test(`нет прокрутки на всех экранах ${w}×${h}`, async ({ page }) => {
+      await page.setViewportSize({ width: w, height: h });
+      await openApp(page);
+      const check = async (label) => {
+        const sizesNow = await page.evaluate(() => ({
+          sh: document.documentElement.scrollHeight,
+          ch: document.documentElement.clientHeight,
+          sw: document.documentElement.scrollWidth,
+          cw: document.documentElement.clientWidth,
+          bsh: document.body.scrollHeight,
+        }));
+        expect(sizesNow.sh, `${label}: вертикальная прокрутка`).toBeLessThanOrEqual(sizesNow.ch);
+        expect(sizesNow.sw, `${label}: горизонтальная прокрутка`).toBeLessThanOrEqual(sizesNow.cw);
+        expect(sizesNow.bsh, `${label}: прокрутка body`).toBeLessThanOrEqual(sizesNow.ch);
+      };
+      await check('старт');
+      for (let i = 0; i < 22; i++) {
+        await page.evaluate((n) => window.__APP__.openLevel(n), i);
+        await page.waitForTimeout(60);
+        await check(`уровень ${i + 1}`);
+      }
+      await page.evaluate(() => window.__APP__.startQueue([0]));
+      await page.evaluate(() => window.__APP__.solveCurrent());
+      await page.click('#btn-next');
+      await check('финал');
+      await page.click('#final-sections');
+      await check('старт после финала');
+      await page.click('#start-settings');
+      await check('настройки');
+    });
+  }
+});
