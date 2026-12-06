@@ -61,8 +61,12 @@
   "word-w-caws": "Каркает.",
   "word-w-sits": "Сидит.",
   "word-w-flies": "Летит.",
-  "word-w-two": "Две птицы.",
-  "word-w-three": "Три птицы.",
-  "word-w-four": "Четыре птицы.",
-  "word-w-five": "Пять птиц."
+  "word-w-two": "Две.",
+  "word-w-three": "Три.",
+  "word-w-four": "Четыре.",
+  "word-w-five": "Пять.",
+  "word-w-magpie": "Сорока.",
+  "word-w-one": "Одна.",
+  "w-magpie": "Сорока.",
+  "word-w-pecks": "Клюёт."
 }

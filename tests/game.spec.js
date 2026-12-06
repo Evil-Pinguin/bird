@@ -184,3 +184,30 @@ test.describe('Нет прокрутки', () => {
     });
   }
 });
+
+test.describe('Каждая карточка говорит', () => {
+  test('у каждой озвучиваемой карточки есть текст или запись', async ({ page }) => {
+    await openApp(page);
+    const report = await page.evaluate(() => {
+      const keys = Object.keys(window.__CONTENT__.BIRDS)
+        .map((b) => `bird-${b}`)
+        .concat(['food-seeds', 'food-berries', 'food-fat']);
+      const levels = window.__APP__.levels;
+      const wordKeys = new Set();
+      levels.forEach((lv) => {
+        (lv.wordOptions || []).forEach((w) => wordKeys.add(`word-${w}`));
+        (lv.options || []).forEach((w) => {
+          if (String(w).startsWith('w-')) wordKeys.add(`word-${w}`);
+        });
+        (lv.chips || []).forEach((c) => {
+          if (String(c).startsWith('w-')) wordKeys.add(`word-${c}`);
+        });
+      });
+      const all = keys.concat([...wordKeys]);
+      return all
+        .filter((k) => !(window.__ASSETS__.audio[k]))
+        .filter((k) => !(window.__PHRASES__[k] || '').trim());
+    });
+    expect(report, `без звука и без текста: ${report.join(', ')}`).toEqual([]);
+  });
+});
