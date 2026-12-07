@@ -422,17 +422,34 @@
     pexTimers = [];
     const host = $('#pex');
     host.innerHTML = keys.map((k) => `
-      <div class="pex__step" data-pex="${k}">
-        ${C.PEX[k] || ''}
-        <span>${esc(C.PEX_LABELS[k] || k)}</span>
-      </div>`).join('');
+      <button type="button" class="pex__step" data-pex="${k}" aria-label="${esc(C.PEX_LABELS[k] || k)}">
+        <span class="pex__art">${C.PEX[k] || ''}</span>
+        <span class="pex__cap">${esc(C.PEX_LABELS[k] || k)}</span>
+      </button>`).join('');
     host.dataset.steps = keys.join(',');
+    const steps = $$('.pex__step', host);
     if (!state.settings.pexSample) {
-      $$('.pex__step', host).forEach((el) => el.classList.add('is-current'));
-      return;
+      steps.forEach((el) => el.classList.add('is-current'));
+    } else {
+      steps.forEach((el, i) => {
+        pexTimers.push(setTimeout(() => el.classList.add('is-current'), 90 + i * 170));
+      });
     }
-    $$('.pex__step', host).forEach((el, i) => {
-      pexTimers.push(setTimeout(() => el.classList.add('is-current'), 90 + i * 170));
+    // Первая карточка сразу подсвечена: видно, что по ней можно нажать.
+    if (steps[0]) steps[0].classList.add('is-first');
+  }
+
+  /** Нажатие на пиктограмму: подсветка и спокойная озвучка действия. */
+  function bindPex() {
+    $('#pex').addEventListener('click', (e) => {
+      const step = e.target.closest('.pex__step');
+      if (!step) return;
+      sfx.tap();
+      $$('.pex__step', $('#pex')).forEach((el) => el.classList.remove('is-tapped'));
+      step.classList.add('is-tapped', 'is-current');
+      setTimeout(() => step.classList.remove('is-tapped'), 420);
+      const word = C.PEX_LABELS[step.dataset.pex] || '';
+      say(`pex-${step.dataset.pex}`, { text: C.PEX_SAY[step.dataset.pex] || word });
     });
   }
 
@@ -483,9 +500,6 @@
     if (lv.type === 'words') return 'Выбери слово.';
     if (lv.type === 'feed') return 'Выбери еду.';
     if (lv.type === 'count') return 'Посчитай и выбери слово.';
-    if (lv.type === 'story') return 'Нажимай на плитки по порядку.';
-    if (lv.type === 'match') return 'Нажми на птицу, потом на еду.';
-    if (lv.type === 'clap') return 'Нажми на каждый кружочек по порядку.';
     return 'Выбери картинку.';
   }
 
@@ -644,10 +658,12 @@
       shadow: lv.type === 'shadow',
       hideLabel: lv.type === 'shadow',
     })).join('');
-    root.innerHTML = `<div class="scenein ${lead ? 'split' : ''}">
-      ${lead}
-      <div class="grid-pics cols-${lv.options.length <= 4 ? 2 : 3}">${cards}</div>
-    </div>`;
+    root.innerHTML = lead
+      ? `<div class="scenein leadstack">
+          ${lead}
+          <div class="grid-pics cols-${lv.options.length <= 2 ? 2 : 2} answersrow">${cards}</div>
+        </div>`
+      : `<div class="scenein"><div class="grid-pics cols-${lv.options.length <= 4 ? 2 : 3}">${cards}</div></div>`;
     if (lv.type === 'shadow') $$('.piccard', root).forEach((c) => { c.dataset.shadow = '1'; });
     bindCards(root, lv, (card) => {
       if (card.dataset.bird === lv.answer) {
@@ -699,11 +715,20 @@
       </div>` : '';
     const cards = lv.wordOptions.map((w) => `
       <button type="button" class="card wordcard" data-word="${w}" data-answer="${w === lv.answer ? '1' : '0'}" aria-label="${esc(wordName(w))}">${esc(wordName(w))}</button>`).join('');
-    root.innerHTML = `<div class="scenein ${lead ? 'split' : ''}">
-      ${lead}
-      <div class="wordcol">${cards}</div>
-    </div>`;
+    root.innerHTML = lead
+      ? `<div class="scenein leadstack">
+          ${lead}
+          <div class="wordcol answersrow">${cards}</div>
+        </div>`
+      : `<div class="scenein"><div class="wordcol">${cards}</div></div>`;
     root.addEventListener('click', (e) => {
+      // Образец (птица сверху) — не ответ: только называет себя.
+      const sample = e.target.closest('[data-sample]');
+      if (sample) {
+        sfx.tap();
+        say(`bird-${sample.dataset.sample}`, { text: birdName(sample.dataset.sample) });
+        return;
+      }
       const card = e.target.closest('[data-word]');
       if (!card) return;
       const w = card.dataset.word;
@@ -743,7 +768,7 @@
       ? `<div class="foods">${lv.options.map((f) => foodCard(f, { correct: f === lv.answer })).join('')}</div>`
       : `<div class="grid-pics cols-3">${lv.options.map((id) => birdCard(id, { correct: id === lv.answer })).join('')}</div>`;
 
-    root.innerHTML = `<div class="scenein feed">${left}${right}</div>`;
+    root.innerHTML = `<div class="scenein feedstack">${left}${right}</div>`;
     bindCards(root, lv, (card) => {
       const ok = bird ? card.dataset.food === lv.answer : card.dataset.bird === lv.answer;
       if (ok) {
@@ -765,14 +790,17 @@
       <button type="button" class="bird" aria-label="${esc(bird.name)}">
         ${imgFor(bird.img)}
       </button>`).join('');
-    const nums = lv.options.map((w) => `
+    // Ответ не должен всегда стоять на одном месте — перемешиваем варианты.
+    const order = shuffleOptions(lv.options, lv.answer);
+    const nums = order.map((w) => `
       <button type="button" class="card numopt" data-word="${w}" data-answer="${w === lv.answer ? '1' : '0'}" aria-label="${esc(wordName(w))}">
         <span class="numopt__n">${esc(wordName(w))}</span>
         <span class="numopt__w">${esc(countNoun(lv, w))}</span>
       </button>`).join('');
-    root.innerHTML = `<div class="scenein split countsplit">
+    // Птички-образец — крупно сверху, слова-ответы — мельче и ниже
+    root.innerHTML = `<div class="scenein countstack">
       <div class="countscene">${items}</div>
-      <div class="wordcol">${nums}</div>
+      <div class="wordcol answersrow">${nums}</div>
     </div>`;
     root.addEventListener('click', (e) => {
       const b = e.target.closest('.bird');
@@ -799,6 +827,22 @@
     });
   }
 
+  /** Перемешивает варианты, но ответ не ставит всегда в центр. */
+  function shuffleOptions(options, answer) {
+    const out = options.slice();
+    for (let i = out.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [out[i], out[j]] = [out[j], out[i]];
+    }
+    // если ответ случайно оказался на прежнем месте — сдвигаем
+    if (out.indexOf(answer) === options.indexOf(answer) && out.length > 1) {
+      const pos = out.indexOf(answer);
+      const target = (pos + 1) % out.length;
+      [out[pos], out[target]] = [out[target], out[pos]];
+    }
+    return out;
+  }
+
   function countNoun(lv, w) {
     const map = {
       'w-one': 'птица',
@@ -811,258 +855,13 @@
   }
   RENDERERS['count'] = renderCount;
 
-  /* ---------- story ---------- */
-  function renderStory(root, lv) {
-    const slots = lv.answer.map((_, i) => `<div class="slot" data-slot="${i}"><span class="slot__n">${i + 1}</span></div>`).join('');
-    const chips = lv.chips.map((id) => {
-      const isBird = !!birds[id];
-      return `<button type="button" class="card chip" data-chip="${id}" data-kind="${isBird ? 'bird' : 'word'}" aria-label="${esc(chipLabel(id))}">
-        ${isBird ? `<span class="chip__pic">${imgFor(birds[id].img)}</span>` : ''}
-        <span class="chiptext">${esc(chipLabel(id))}</span>
-      </button>`;
-    }).join('');
-    root.innerHTML = `<div class="scenein seqwrap">
-      <div class="slots">${slots}</div>
-      <div class="chips">${chips}</div>
-      <div class="sentence" id="sentence"></div>
-    </div>`;
-    $$('.chip', root).forEach((c) => {
-      c.dataset.answer = lv.answer.includes(c.dataset.chip) ? '1' : '0';
-    });
-
-    const picked = [];
-    root.addEventListener('click', (e) => {
-      const slot = e.target.closest('.slot.is-filled');
-      if (slot && !state.solved) {
-        const chipId = slot.dataset.chip;
-        slot.classList.remove('is-filled', 'is-done');
-        slot.removeAttribute('data-chip');
-        slot.innerHTML = `<span class="slot__n">${Number(slot.dataset.slot) + 1}</span>`;
-        const idx = picked.indexOf(chipId);
-        if (idx >= 0) picked.splice(idx, 1);
-        const chip = root.querySelector(`[data-chip="${chipId}"]`);
-        if (chip) chip.classList.remove('is-used');
-        sfx.soft();
-        return;
-      }
-      const chip = e.target.closest('[data-chip]');
-      if (!chip) return;
-      if (state.solved) {
-        say(chipVoiceKey(chip.dataset.chip), { text: chipLabel(chip.dataset.chip) });
-        return;
-      }
-      if (chip.classList.contains('is-used')) return;
-      const id = chip.dataset.chip;
-      if (picked.length >= lv.answer.length) return;
-      picked.push(id);
-      chip.classList.add('is-used');
-      say(chipVoiceKey(id), { text: chipLabel(id) });
-      const slotEl = root.querySelector(`.slot[data-slot="${picked.length - 1}"]`);
-      if (slotEl) {
-        slotEl.classList.add('is-filled');
-        slotEl.dataset.chip = id;
-        const isBird = !!birds[id];
-        slotEl.innerHTML = `<span class="slot__n">${picked.length}</span>
-          <span class="chipin">${isBird ? imgFor(birds[id].img) : ''}<span class="lbl">${esc(chipLabel(id))}</span></span>`;
-      }
-      if (picked.length === lv.answer.length) {
-        const right = picked.every((x, i) => x === lv.answer[i]);
-        if (right) {
-          const sentence = $('#sentence');
-          sentence.textContent = lv.phraseText || '';
-          const last = root.querySelector('.slot:last-child');
-          success(last, lv);
-          say(`bird-${lv.answer[0]}`, { text: lv.phraseText || '' });
-        } else {
-          setTimeout(() => {
-            $('#sentence').textContent = '';
-            picked.length = 0;
-            $$('.slot', root).forEach((s) => {
-              s.classList.remove('is-filled', 'is-done');
-              s.removeAttribute('data-chip');
-              s.innerHTML = `<span class="slot__n">${Number(s.dataset.slot) + 1}</span>`;
-            });
-            $$('.chip', root).forEach((c) => c.classList.remove('is-used'));
-          }, 650);
-          if (last) gentleMiss(last, lv);
-        }
-      }
-    });
-  }
-
-  function chipLabel(id) {
-    return birds[id] ? birds[id].name : wordName(id);
-  }
-  function chipVoiceKey(id) {
-    return birds[id] ? `bird-${id}` : `word-${id}`;
-  }
-  RENDERERS['story'] = renderStory;
-
-  /* ---------- match ---------- */
-  function renderMatch(root, lv) {
-    const left = lv.pairs.map(([b]) => b);
-    const right = lv.pairs.map(([, f]) => f);
-    const shuffled = shuffleDifferent(right);
-    root.innerHTML = `<div class="scenein">
-      <div class="matchwrap">
-        <svg class="matchlinks" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"></svg>
-        <div class="matchcol">${left.map((id) => birdCard(id, { cls: 'matchcard' })).join('')}</div>
-        <div class="matchcol">${shuffled.map((id) => foodCard(id, { cls: 'matchcard' })).join('')}</div>
-      </div>
-    </div>`;
-    $$('.card', root).forEach((c) => { c.dataset.side = c.dataset.bird ? 'bird' : 'food'; c.dataset.answer = '1'; });
-
-    let chosen = null;
-    let done = 0;
-    root.addEventListener('click', (e) => {
-      const card = e.target.closest('.card');
-      if (!card || state.solved || card.classList.contains('is-matched')) return;
-      say(card.dataset.bird ? `bird-${card.dataset.bird}` : `food-${card.dataset.food}`, {
-        text: card.dataset.bird ? birdName(card.dataset.bird) : foodName(card.dataset.food),
-      });
-      sfx.tap();
-      if (!chosen) {
-        chosen = card;
-        card.classList.add('is-selected');
-        return;
-      }
-      if (chosen === card) {
-        chosen.classList.remove('is-selected');
-        chosen = null;
-        return;
-      }
-      if (chosen.dataset.side === card.dataset.side) {
-        chosen.classList.remove('is-selected');
-        chosen = card;
-        card.classList.add('is-selected');
-        return;
-      }
-      const birdId = chosen.dataset.bird || card.dataset.bird;
-      const foodId = chosen.dataset.food || card.dataset.food;
-      const pair = lv.pairs.find(([b]) => b === birdId);
-      if (pair && pair[1] === foodId) {
-        chosen.classList.remove('is-selected');
-        chosen.classList.add('is-matched');
-        card.classList.add('is-matched');
-        const wrap = $('.matchwrap', root);
-        const svg = $('.matchlinks', root);
-        drawLine(wrap, svg, chosen, card);
-        chosen = null;
-        done += 1;
-        if (done === lv.pairs.length) {
-          success(card, lv);
-        } else {
-          sfx.good();
-          setStatus('Соединено! Ещё парочку.', 'good');
-        }
-      } else {
-        chosen.classList.remove('is-selected');
-        chosen = null;
-        gentleMiss(card, lv);
-      }
-    });
-  }
-
-  function shuffleDifferent(arr) {
-    if (arr.length < 2) return arr.slice();
-    if (arr.length === 2) return [arr[1], arr[0]];
-    const out = arr.slice();
-    for (let i = out.length - 1; i > 0; i -= 1) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [out[i], out[j]] = [out[j], out[i]];
-    }
-    return out;
-  }
-
-  function drawLine(wrap, svg, a, b) {
-    if (!wrap || !svg) return;
-    const w = wrap.getBoundingClientRect();
-    const ra = a.getBoundingClientRect();
-    const rb = b.getBoundingClientRect();
-    const x1 = ((ra.right - w.left) / w.width) * 100;
-    const y1 = ((ra.top + ra.height / 2 - w.top) / w.height) * 100;
-    const x2 = ((rb.left - w.left) / w.width) * 100;
-    const y2 = ((rb.top + rb.height / 2 - w.top) / w.height) * 100;
-    const ns = 'http://www.w3.org/2000/svg';
-    const line = document.createElementNS(ns, 'line');
-    line.setAttribute('x1', x1.toFixed(2));
-    line.setAttribute('y1', y1.toFixed(2));
-    line.setAttribute('x2', x2.toFixed(2));
-    line.setAttribute('y2', y2.toFixed(2));
-    svg.appendChild(line);
-  }
-  RENDERERS['match'] = renderMatch;
-
-
-  /* ---------- clap: хлопни столько раз ---------- */
-  function renderClap(root, lv) {
-    const bird = birds[lv.bird];
-    // Кружочки нарочно без цифр: считаем хлопки, а не читаем числа.
-    const dots = Array.from({ length: lv.dots }, (_, i) => `
-      <button type="button" class="clapdot" data-dot="${i}" aria-label="Хлопок ${i + 1}">
-        <span class="clapdot__n" aria-hidden="true">${C.UI.hand}</span>
-      </button>`).join('');
-    root.innerHTML = `<div class="scenein clapwrap">
-      <div class="clapbird card piccard" data-bird="${lv.bird}" role="group" aria-label="${esc(bird.name)}">
-        <span class="pic">${imgFor(bird.img)}</span>
-        ${label(bird.name)}
-      </div>
-      <div class="clapdots">${dots}</div>
-    </div>`;
-    const pressed = new Set();
-    const dotEls = $$('.clapdot', root);
-    dotEls.forEach((d) => { d.dataset.answer = '1'; });
-    root.addEventListener('click', (e) => {
-      const dot = e.target.closest('.clapdot');
-      if (dot) {
-        if (pressed.has(dot.dataset.dot)) return;
-        pressed.add(dot.dataset.dot);
-        dot.classList.add('is-clap');
-        clapSound(pressed.size);
-        // «хлопнуть» засчитываем, когда нажаты все кружочки
-        if (pressed.size === dotEls.length) {
-          dotEls.forEach((d) => d.classList.add('is-checked'));
-          success(dotEls[dotEls.length - 1], lv);
-        }
-        return;
-      }
-      const card = e.target.closest('[data-bird]');
-      if (card) {
-        say(`bird-${lv.bird}`, { text: bird.name });
-      }
-    });
-  }
-
-  function clapSound(n) {
-    const base = 196 * Math.pow(2, (n % 3) / 12);
-    sfx.tone(base, 0.09, 0, 0.035, 'triangle');
-    sfx.tone(base * 1.5, 0.12, 0.03, 0.025, 'sine');
-  }
-  RENDERERS['clap'] = renderClap;
-
-
   /* ---------- Публичный хелпер (для тестов и инструментов) ---------- */
   function solveCurrent() {
     const lv = state.lv;
     if (!lv || state.solved) return false;
     const root = $('#scene');
-    if (lv.type === 'match') {
-      lv.pairs.forEach(([b, f]) => {
-        const left = root.querySelector(`[data-bird="${b}"]`);
-        const right = root.querySelector(`[data-food="${f}"]`);
-        if (left && right) { left.click(); right.click(); }
-      });
-    } else if (lv.type === 'clap') {
-      $$('.clapdot', root).forEach((d) => d.click());
-    } else if (lv.type === 'story') {
-      lv.answer.forEach((id) => {
-        const chip = root.querySelector(`[data-chip="${id}"]`);
-        if (chip) chip.click();
-      });
-    } else {
-      const answer = root.querySelector('[data-answer="1"]');
-      if (answer) answer.click();
-    }
+    const answer = root.querySelector('[data-answer="1"]');
+    if (answer) answer.click();
     return true;
   }
 
@@ -1098,6 +897,7 @@
 
   /* ---------- События ---------- */
   function bind() {
+    bindPex();
     $('#start-settings').addEventListener('click', openSettings);
     $('#lv-settings').addEventListener('click', openSettings);
 

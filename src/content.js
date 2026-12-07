@@ -188,13 +188,11 @@ const WORDS = {
 
 /* Разделы: порядок фиксирован. icon — ключ SVG в спрайте. */
 const SECTIONS = [
-  { id: 'names', title: 'Названия', icon: 'eye', pex: ['look', 'tap'], levels: ['same', 'shadow', 'migr', 'yellow'] },
-  { id: 'voice', title: 'Голоса', icon: 'ear', pex: ['look', 'listen', 'tap'], levels: ['voices', 'caws-word', 'verbs'] },
-  { id: 'words', title: 'Слова-признаки', icon: 'book', pex: ['look', 'tap', 'say'], levels: ['lask', 'colors', 'bigsmall'] },
-  { id: 'food', title: 'Покорми птичку', icon: 'feed', pex: ['look', 'choose', 'feed'], levels: ['feed-seeds', 'feed-berries', 'feed-fat'] },
+  { id: 'names', title: 'Названия', icon: 'eye', pex: ['look', 'tap'], levels: ['same', 'shadow', 'yellow'] },
+  { id: 'voice', title: 'Голоса', icon: 'ear', pex: ['look', 'listen', 'tap'], levels: ['caws-word', 'verbs'] },
+  { id: 'words', title: 'Слова-признаки', icon: 'book', pex: ['look', 'tap', 'say'], levels: ['colors', 'bigsmall'] },
+  { id: 'food', title: 'Покорми птичку', icon: 'feed', pex: ['look', 'choose', 'feed'], levels: ['feed-seeds', 'feed-berries'] },
   { id: 'count', title: 'Посчитай', icon: 'count', pex: ['look', 'count', 'choose'], levels: ['count-2', 'count-3', 'count-4', 'count-5'] },
-  { id: 'story', title: 'Расскажи', icon: 'story', pex: ['look', 'order', 'say'], levels: ['story-tit', 'story-match'] },
-  { id: 'do', title: 'Сделай сам', icon: 'hand', pex: ['look', 'clap', 'tap'], levels: ['clap-2', 'clap-3', 'clap-5'] },
 ];
 
 /*
@@ -240,19 +238,6 @@ const LEVELS = [
     grid: 4,
   },
   {
-    id: 'migr',
-    section: 'names',
-    type: 'find',
-    q: 'q-migr',
-    say: 'Какая птица не зимует у нас? Нажми на неё.',
-    pex: ['think', 'find', 'tap'],
-    title: 'Кто не зимует?',
-    options: ['sparrow', 'crow', 'swallow', 'tit'],
-    answer: 'swallow',
-    grid: 4,
-    wow: true,
-  },
-  {
     id: 'yellow',
     section: 'names',
     type: 'find',
@@ -266,19 +251,6 @@ const LEVELS = [
   },
 
   /* ---------- 2. Голоса ---------- */
-  {
-    id: 'voices',
-    section: 'voice',
-    type: 'voices',
-    q: 'q-chirp',
-    say: 'Кто чирикает? Нажми на птицу.',
-    pex: ['listen', 'look', 'tap'],
-    title: 'Кто чирикает?',
-    sound: 'ono-sparrow',
-    options: ['crow', 'sparrow', 'dove', 'magpie'],
-    answer: 'sparrow',
-    grid: 4,
-  },
   {
     id: 'caws-word',
     section: 'voice',
@@ -306,19 +278,6 @@ const LEVELS = [
   },
 
   /* ---------- 3. Слова-признаки ---------- */
-  {
-    id: 'lask',
-    section: 'words',
-    type: 'words',
-    q: 'q-lask',
-    say: 'Назови ласково. Выбери слово.',
-    pex: ['look', 'choose', 'say'],
-    title: 'Назови ласково',
-    lead: 'tit',
-    wordOptions: ['w-tit', 'w-tit-dim', 'w-magpie'],
-    answer: 'w-tit-dim',
-    dim: true,
-  },
   {
     id: 'colors',
     section: 'words',
@@ -372,20 +331,6 @@ const LEVELS = [
     answer: 'berries',
     grid: 3,
   },
-  {
-    id: 'feed-fat',
-    section: 'food',
-    type: 'feed',
-    q: 'q-feed-fat',
-    say: 'Кого угостим салом? Нажми на птицу.',
-    pex: ['look', 'find', 'tap'],
-    title: 'Кого угостим салом?',
-    options: ['crow', 'tit', 'goldfinch'],
-    answer: 'crow',
-    grid: 3,
-    foodFirst: false,
-  },
-
   /* ---------- 5. Посчитай ---------- */
   {
     id: 'count-2',
@@ -448,72 +393,6 @@ const LEVELS = [
     phraseText: 'Пять ворон.',
   },
 
-  /* ---------- 6. Расскажи ---------- */
-  {
-    id: 'story-tit',
-    section: 'story',
-    type: 'story',
-    q: 'q-story',
-    say: 'Что делает синица? Нажимай по порядку.',
-    pex: ['look', 'order', 'say'],
-    title: 'Собери предложение',
-    chips: ['tit', 'w-sits', 'w-pecks'],
-    answer: ['tit', 'w-sits', 'w-pecks'],
-    phraseText: 'Синица сидит и клюёт.',
-    phrase: 'q-story',
-  },
-  {
-    id: 'story-match',
-    section: 'story',
-    type: 'match',
-    q: 'q-match',
-    ask: 'Соедини птичку и её еду.',
-    say: 'Соедини птичку и еду.',
-    pex: ['look', 'match', 'feed'],
-    title: 'Соедини птичку и еду',
-    pairs: [
-      ['tit', 'seeds'],
-      ['bullfinch', 'berries'],
-      ['crow', 'fat'],
-    ],
-    leftKind: 'bird',
-    rightKind: 'food',
-  },
-
-  /* ---------- 7. Сделай сам ---------- */
-  {
-    id: 'clap-2',
-    section: 'do',
-    type: 'clap',
-    q: 'q-clap',
-    say: 'Хлопни два раза. Нажми на кружочки.',
-    pex: ['listen', 'clap', 'tap'],
-    title: 'Хлопни два раза',
-    dots: 2,
-    bird: 'tit',
-  },
-  {
-    id: 'clap-3',
-    section: 'do',
-    type: 'clap',
-    q: 'q-clap',
-    say: 'Хлопни три раза. Нажми на кружочки.',
-    pex: ['listen', 'clap', 'tap'],
-    title: 'Хлопни три раза',
-    dots: 3,
-    bird: 'sparrow',
-  },
-  {
-    id: 'clap-5',
-    section: 'do',
-    type: 'clap',
-    q: 'q-clap',
-    say: 'Хлопни пять раз. Нажми на кружочки.',
-    pex: ['listen', 'clap', 'tap'],
-    title: 'Хлопни пять раз',
-    dots: 5,
-    bird: 'crow',
-  },
 ];
 
 const PEX_LABELS = {
@@ -529,6 +408,19 @@ const PEX_LABELS = {
   say: 'Скажи',
   think: 'Подумай',
   clap: 'Хлопни',
+};
+
+/* Как действие звучит целиком (для озвучки при нажатии на пиктограмму). */
+const PEX_SAY = {
+  look: 'Смотри внимательно.',
+  find: 'Найди нужную картинку.',
+  tap: 'Нажми на картинку.',
+  listen: 'Слушай голос.',
+  think: 'Подумай и выбери.',
+  choose: 'Выбери правильный ответ.',
+  count: 'Посчитай птичек.',
+  feed: 'Покорми птичку.',
+  say: 'Скажи вслух.',
 };
 
 const PRAISE = ['Молодец!', 'Умница!', 'Отлично!', 'Здорово!', 'Правильно!'];
@@ -563,5 +455,5 @@ function labelOfWord(wordId) {
 }
 
 window.__CONTENT__ = Object.assign(window.__CONTENT__ || {}, window.__ART__ || {}, {
-  BIRDS, FOODS, WORDS, SECTIONS, LEVELS, SHOWCASE_IDS, PEX_LABELS, levelsOf,
+  BIRDS, FOODS, WORDS, SECTIONS, LEVELS, SHOWCASE_IDS, PEX_LABELS, PEX_SAY, levelsOf,
 });

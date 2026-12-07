@@ -1,21 +1,21 @@
 // Общие тесты: старт, сборка, настройки, навигация, финал.
 const { test, expect } = require('@playwright/test');
-const { openApp, gotoLevel } = require('./helpers');
+const { openApp, gotoLevel, clearPlays, wasVoiced } = require('./helpers');
 
 test.describe('Стартовый экран', () => {
   test('показывает название, витрину птиц и разделы', async ({ page }) => {
     await openApp(page);
     await expect(page.locator('#screen-start h1')).toHaveText('Зимующие птицы');
     await expect(page.locator('#showcase .piccard')).toHaveCount(10);
-    await expect(page.locator('#sections .section')).toHaveCount(7);
-    await expect(page.locator('#start-all')).toContainText('ВСЕ 22 УРОВНЕЙ ПО ПОРЯДКУ');
+    await expect(page.locator('#sections .section')).toHaveCount(5);
+    await expect(page.locator('#start-all')).toContainText('ВСЕ 13 УРОВНЕЙ ПО ПОРЯДКУ');
   });
 
   test('кнопка «Все уровни» запускает уровни по порядку', async ({ page }) => {
     await openApp(page);
     await page.click('#start-all');
     await expect(page.locator('#screen-level')).toHaveClass(/is-active/);
-    await expect(page.locator('#progress-text')).toHaveText('1 / 22');
+    await expect(page.locator('#progress-text')).toHaveText('1 / 13');
     expect(await page.getAttribute('#scene', 'data-level')).toBe('same');
   });
 
@@ -83,9 +83,9 @@ test.describe('Настройки', () => {
   test('прыжок к уровню открывает нужный уровень', async ({ page }) => {
     await openApp(page);
     await page.click('#start-settings');
-    await page.click('#set-jump [data-jump="17"]');
-    await page.waitForFunction(() => document.querySelector('#scene').dataset.level === 'story-tit');
-    expect(await page.getAttribute('#scene', 'data-level')).toBe('story-tit');
+    await page.click('#set-jump [data-jump="4"]');
+    await page.waitForFunction(() => document.querySelector('#scene').dataset.level === 'verbs');
+    expect(await page.getAttribute('#scene', 'data-level')).toBe('verbs');
   });
 });
 
@@ -168,7 +168,7 @@ test.describe('Нет прокрутки', () => {
         expect(sizesNow.bsh, `${label}: прокрутка body`).toBeLessThanOrEqual(sizesNow.ch);
       };
       await check('старт');
-      for (let i = 0; i < 22; i++) {
+      for (let i = 0; i < 13; i++) {
         await page.evaluate((n) => window.__APP__.openLevel(n), i);
         await page.waitForTimeout(60);
         await check(`уровень ${i + 1}`);
@@ -209,5 +209,52 @@ test.describe('Каждая карточка говорит', () => {
         .filter((k) => !(window.__PHRASES__[k] || '').trim());
     });
     expect(report, `без звука и без текста: ${report.join(', ')}`).toEqual([]);
+  });
+});
+
+test.describe('ПЕКС и образец', () => {
+  test('карточки-действия крупные, по центру и озвучиваются', async ({ page }) => {
+    await openApp(page);
+    await page.click('#start-all');
+    await page.waitForTimeout(300);
+
+    const geo = await page.evaluate(() => {
+      const host = document.querySelector('#pex');
+      const r = host.getBoundingClientRect();
+      const step = host.querySelector('.pex__step').getBoundingClientRect();
+      return {
+        centerOffset: Math.round((r.left + r.right) / 2 - innerWidth / 2),
+        width: Math.round(step.width),
+        height: Math.round(step.height),
+        count: host.querySelectorAll('.pex__step').length,
+        hasLabel: !!host.querySelector('.pex__cap').textContent.trim(),
+      };
+    });
+    expect(Math.abs(geo.centerOffset), 'лента по центру').toBeLessThanOrEqual(2);
+    expect(geo.width, 'карточка не мельче 74px').toBeGreaterThanOrEqual(74);
+    expect(geo.height, 'карточка не мельче 60px').toBeGreaterThanOrEqual(60);
+    expect(geo.hasLabel, 'у карточки есть подпись').toBe(true);
+    expect(geo.count).toBeGreaterThanOrEqual(2);
+
+    // нажатие озвучивает действие
+    await clearPlays(page);
+    await page.click('#pex .pex__step');
+    await expect.poll(async () => await wasVoiced(page), {
+      message: 'нажатие на пиктограмму должно озвучивать действие',
+    }).toBe(true);
+  });
+
+  test('образец крупный сверху, ответы мельче и ниже', async ({ page }) => {
+    await openApp(page);
+    await gotoLevel(page, 0); // «Найди такую же птицу»
+    const box = await page.evaluate(() => {
+      const s = document.querySelector('#scene .sample .piccard').getBoundingClientRect();
+      const a = document.querySelector('#scene .answersrow .piccard').getBoundingClientRect();
+      return { sampleH: s.height, sampleTop: s.top, answerH: a.height, answerTop: a.top,
+        sampleW: s.width, answerW: a.width };
+    });
+    expect(box.sampleTop, 'образец выше ответов').toBeLessThan(box.answerTop);
+    expect(box.sampleH, 'образец заметно крупнее').toBeGreaterThan(box.answerH * 1.3);
+    expect(box.sampleW, 'образец шире ответа').toBeGreaterThan(box.answerW * 0.5);
   });
 });

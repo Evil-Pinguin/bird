@@ -3,6 +3,18 @@
 const { test, expect } = require('@playwright/test');
 const { openApp, gotoLevel, solveLevel, plays, clearPlays, wasVoiced, voicedText } = require('./helpers');
 
+/**
+ * '#a[data-bird], #b' + '[data-answer="0"]' должен дать
+ * '#a[data-bird][data-answer="0"], #b[data-answer="0"]',
+ * иначе атрибут цепляется только к последней части.
+ */
+function withAttr(selector, attr) {
+  return selector
+    .split(',')
+    .map((part) => `${part.trim()}${attr}`)
+    .join(', ');
+}
+
 function defineSection({ name, prefix, levels, cardSelector, mismatchLevel }) {
   test.describe(`Раздел: ${name}`, () => {
     test.beforeEach(async ({ page }) => {
@@ -76,7 +88,7 @@ function defineSection({ name, prefix, levels, cardSelector, mismatchLevel }) {
         mismatchLevel || levels[0]
       );
       await gotoLevel(page, firstIndex);
-      const wrong = page.locator(`${cardSelector}[data-answer="0"]`).first();
+      const wrong = page.locator(withAttr(cardSelector, '[data-answer="0"]')).first();
       if (await wrong.count()) {
         await wrong.click({ force: true });
         await expect(page.locator('#status')).toContainText('Ничего страшного');
@@ -96,28 +108,28 @@ function defineSection({ name, prefix, levels, cardSelector, mismatchLevel }) {
 defineSection({
   name: 'Названия',
   prefix: 'names',
-  levels: ['same', 'shadow', 'migr', 'yellow'],
+  levels: ['same', 'shadow', 'yellow'],
   cardSelector: '#scene .piccard',
 });
 
 defineSection({
   name: 'Голоса',
   prefix: 'voice',
-  levels: ['voices', 'caws-word', 'verbs'],
+  levels: ['caws-word', 'verbs'],
   cardSelector: '#scene .piccard[data-bird], #scene .wordcard',
 });
 
 defineSection({
   name: 'Слова-признаки',
   prefix: 'words',
-  levels: ['lask', 'colors', 'bigsmall'],
+  levels: ['colors', 'bigsmall'],
   cardSelector: '#scene .piccard[data-bird], #scene .wordcard',
 });
 
 defineSection({
   name: 'Покорми птичку',
   prefix: 'food',
-  levels: ['feed-seeds', 'feed-berries', 'feed-fat'],
+  levels: ['feed-seeds', 'feed-berries'],
   cardSelector: '#scene .piccard',
 });
 
@@ -128,20 +140,7 @@ defineSection({
   cardSelector: '#scene .numopt',
 });
 
-defineSection({
-  name: 'Расскажи',
-  prefix: 'story',
-  levels: ['story-tit', 'story-match'],
-  mismatchLevel: 'story-match',
-  cardSelector: '#scene .chip, #scene .matchcol .piccard',
-});
 
-defineSection({
-  name: 'Сделай сам',
-  prefix: 'do',
-  levels: ['clap-2', 'clap-3', 'clap-5'],
-  cardSelector: '#scene .clapbird',
-});
 
 test.describe('Уровень-тень', () => {
   test('подпись спрятана, ошибка не раскрывает ответ', async ({ page }) => {
