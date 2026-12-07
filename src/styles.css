@@ -1421,12 +1421,20 @@ body.no-labels .lbl { display: none; }
 
 @media (max-aspect-ratio: 4 / 5) {
   #screen-start {
-    grid-template-rows: auto minmax(0, 0.7fr) minmax(0, 2.2fr) auto auto;
+    /* на телефоне блоки не растягиваем на пол-экрана */
+    grid-template-rows: none;
+    grid-auto-rows: auto;
+    align-content: center;
   }
 
   .showcase { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 
-  .sections { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(3, minmax(0, 1fr)); }
+  .sections {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    /* высота по содержимому: пять разделов не делят экран на три пустых ряда */
+    grid-auto-rows: minmax(52px, auto);
+    grid-template-rows: none;
+  }
 
   .section {
     flex-direction: row;
@@ -1624,7 +1632,7 @@ body.no-labels .lbl { display: none; }
   max-width: 100%;
 }
 
-.clapdot { width: clamp(46px, 9vmin, 96px); height: clamp(46px, 9vmin, 96px); }
+.clapdot { width: clamp(64px, 13vmin, 100px); height: clamp(64px, 13vmin, 100px); }
 
 @media (max-aspect-ratio: 4 / 5) {
   .countsplit { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 0.9fr) minmax(0, 1.1fr); }
@@ -1698,3 +1706,82 @@ body.no-labels .lbl { display: none; }
   background: radial-gradient(120% 90% at 50% 55%, #f2f2f4 0%, #ededf0 60%, #f7f7f8 100%);
   border-radius: 22px;
 }
+
+/* «Кто больше»: соседи заметно меньше большой птицы */
+.piccard.is-small .pic img,
+.piccard.is-small .pic svg {
+  max-width: 52%;
+  max-height: 52%;
+  margin: auto;
+}
+
+.piccard.is-small .lbl {
+  font-size: clamp(9px, 1.5vmin, 15px);
+}
+
+/* «Кто спрятался»: открываем птичек по одной */
+.revealgrid .revealcard {
+  transition: transform 0.12s ease, border-color 0.2s ease;
+}
+
+.revealgrid .revealcard.is-revealed {
+  animation: revealpop 0.35s ease;
+}
+
+@keyframes revealpop {
+  0% { transform: scale(0.96); }
+  60% { transform: scale(1.02); }
+  100% { transform: scale(1); }
+}
+
+/* «Посчитай и хлопни»: птички сверху, кружочки-ладошки снизу */
+.clapcount {
+  grid-template-columns: minmax(0, 1fr);
+  /* птички и ладошки держим рядом, а не по краям экрана */
+  grid-template-rows: minmax(0, auto) minmax(0, auto);
+  align-content: center;
+  gap: clamp(10px, 3.5vmin, 52px);
+}
+
+.ccbirds {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: center;
+  justify-content: center;
+  align-items: center;
+  gap: clamp(5px, 1.4vmin, 18px);
+  max-height: 100%;
+  min-height: 0;
+  min-width: 0;
+  padding: clamp(4px, 1vmin, 12px);
+}
+
+/* каждая птичка — своя карточка, чтобы не терялась в пустом поле */
+.ccbirds > .ccbird {
+  flex: 0 1 auto;
+  width: clamp(70px, 23vmin, 190px);
+  height: clamp(70px, 23vmin, 190px);
+  max-width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--card);
+  border: 3px solid var(--line);
+  border-bottom-width: 7px;
+  border-radius: 20px;
+  box-shadow: 0 8px 20px rgba(35, 41, 56, 0.06);
+}
+
+.ccbirds > .ccbird > img,
+.ccbirds > .ccbird > svg {
+  height: 100%;
+  width: 100%;
+  padding: clamp(2px, 0.6vmin, 8px);
+  max-height: 100%;
+  max-width: 100%;
+  object-fit: contain;
+  display: block;
+  pointer-events: none;
+}
+
+.clapcount .clapdots { flex: none; }

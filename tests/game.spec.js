@@ -83,7 +83,7 @@ test.describe('Настройки', () => {
   test('прыжок к уровню открывает нужный уровень', async ({ page }) => {
     await openApp(page);
     await page.click('#start-settings');
-    await page.click('#set-jump [data-jump="4"]');
+    await page.click('#set-jump [data-jump="3"]');
     await page.waitForFunction(() => document.querySelector('#scene').dataset.level === 'verbs');
     expect(await page.getAttribute('#scene', 'data-level')).toBe('verbs');
   });
@@ -101,13 +101,25 @@ test.describe('Навигация уровня', () => {
     await expect(page.locator('#progress-text')).toHaveText('1 / 3');
   });
 
-  test('«Пропустить» не блокирует прогресс', async ({ page }) => {
+  test('«Пропустить» сразу открывает следующее задание', async ({ page }) => {
     await openApp(page);
     await page.evaluate(() => window.__APP__.startQueue([0, 1]));
     await page.click('#btn-skip');
-    await expect(page.locator('#btn-next')).toBeVisible();
-    await page.click('#btn-next');
     await expect(page.locator('#progress-text')).toHaveText('2 / 2');
+    await expect(page.locator('#scene')).toHaveAttribute('data-level', 'shadow');
+  });
+
+  test('«Пропустить» на последнем задании ведёт к финалу', async ({ page }) => {
+    await openApp(page);
+    await page.evaluate(() => window.__APP__.startQueue([0]));
+    await page.click('#btn-skip');
+    await page.waitForFunction(() =>
+      [...document.querySelectorAll('.screen.is-active')].some((el) => el.dataset.screen === 'final')
+    );
+    const active = await page.evaluate(() =>
+      [...document.querySelectorAll('.screen.is-active')].map((el) => el.dataset.screen)
+    );
+    expect(active).toEqual(['final']);
   });
 
   test('последний уровень завершается финальным экраном со звёздами', async ({ page }) => {
@@ -126,10 +138,9 @@ test.describe('Навигация уровня', () => {
     await openApp(page);
     await page.evaluate(() => window.__APP__.startQueue([0, 1]));
     await page.evaluate(() => window.__APP__.skipLevel());
-    await page.click('#btn-next');
+    await page.waitForFunction(() => document.querySelector('#scene').dataset.level === 'shadow');
     await page.evaluate(() => window.__APP__.skipLevel());
-    await page.click('#btn-next');
-    await expect(page.locator('#screen-final')).toHaveClass(/is-active/);
+    await page.waitForFunction(() => document.querySelector('#screen-final').classList.contains('is-active'));
     await page.click('#final-again');
     await expect(page.locator('#progress-text')).toHaveText('1 / 2');
   });
@@ -256,5 +267,31 @@ test.describe('ПЕКС и образец', () => {
     expect(box.sampleTop, 'образец выше ответов').toBeLessThan(box.answerTop);
     expect(box.sampleH, 'образец заметно крупнее').toBeGreaterThan(box.answerH * 1.3);
     expect(box.sampleW, 'образец шире ответа').toBeGreaterThan(box.answerW * 0.5);
+  });
+});
+
+test.describe('Вопросы уровней', () => {
+  test('у каждого задания свой вопрос, без чужих подсказок', async ({ page }) => {
+    await openApp(page);
+    const rows = await page.evaluate(() =>
+      window.__APP__.levels.map((lv) => ({ id: lv.id, q: lv.q }))
+    );
+
+    // четыре задания счёта делят один вопрос, остальные ключи не повторяются
+    const shared = rows.filter((r) => r.q === 'q-clapcount').map((r) => r.id);
+    expect(shared).toEqual(['count-2', 'count-3', 'count-4', 'count-5']);
+
+    const others = rows.filter((r) => r.q !== 'q-clapcount').map((r) => r.q);
+    expect(new Set(others).size, 'у разных заданий разные ключи вопросов').toBe(others.length);
+
+    // «Кто долбит дерево?» не должен читать вопрос про жёлтую грудку
+    const index = await page.evaluate(
+      () => window.__APP__.levels.findIndex((l) => l.id === 'verbs')
+    );
+    await page.evaluate((i) => window.__APP__.openLevel(i), index);
+    await page.waitForTimeout(200);
+    const question = (await page.textContent('#question')).trim();
+    expect(question).toContain('долбит дерево');
+    expect(question).not.toContain('жёлтая');
   });
 });

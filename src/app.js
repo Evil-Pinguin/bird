@@ -388,21 +388,16 @@
   /* ---------- Вопросы ---------- */
   const QUESTIONS = {
     'q-same': 'Найди такую же птицу.',
-    'q-shadow': 'Кто спрятался? Нажми на тень.',
-    'q-migr': 'Какая птица не зимует у нас? Нажми на неё.',
+    'q-shadow': 'Кто спрятался? Нажми на всех птичек и открой их.',
     'q-yellow': 'У кого жёлтая грудка? Нажми на птицу.',
     'q-red': 'У кого красная грудка? Нажми на птицу.',
     'q-big': 'Кто больше всех? Нажми на большую птицу.',
-    'q-chirp': 'Кто чирикает? Нажми на птицу.',
-    'q-caw': 'Кто каркает? Нажми на птицу.',
+    'q-peck': 'Кто долбит дерево? Нажми на птицу.',
     'q-verb': 'Что делает ворона? Выбери слово.',
-    'q-lask': 'Назови ласково. Выбери слово.',
     'q-feed-sun': 'Покорми синицу. Дай ей семечко.',
     'q-feed-berry': 'Покорми снегиря. Дай ему ягодку.',
-    'q-feed-fat': 'Кого угостим салом? Нажми на птицу.',
-    'q-count': 'Посчитай птичек. Выбери слово.',
-    'q-story': 'Собери предложение. Нажимай по порядку.',
-    'q-clap': 'Хлопни: нажми на все кружочки.',
+    'q-count': 'Посчитай птичек и хлопни столько же раз.',
+    'q-clapcount': 'Посчитай птичек и хлопни столько же раз. Нажимай на кружочки.',
   };
 
   function questionText(lv) {
@@ -439,6 +434,12 @@
     if (steps[0]) steps[0].classList.add('is-first');
   }
 
+  /** Подсветить шаг ПЕКС, когда ребёнок уже что-то сделал. */
+  function staticPex(index) {
+    const steps = $$('.pex__step', $('#pex'));
+    steps.forEach((el, i) => el.classList.toggle('is-current', i === index));
+  }
+
   /** Нажатие на пиктограмму: подсветка и спокойная озвучка действия. */
   function bindPex() {
     $('#pex').addEventListener('click', (e) => {
@@ -470,6 +471,7 @@
     state.lv = lv;
     state.attempts = 0;
     state.solved = false;
+    state.skipping = false;
     stopVoice();
     show('level');
 
@@ -485,9 +487,12 @@
       : `<span>ДАЛЬШЕ</span>${C.UI.next}`;
 
     setStatus(statusFor(lv), '');
-    const scene = $('#scene');
+    // Сцену заменяем целиком: иначе обработчики прошлых уровней остаются
+    // на старом узле и клики засчитываются дважды.
+    const oldScene = $('#scene');
+    const scene = oldScene.cloneNode(false);
+    oldScene.replaceWith(scene);
     scene.className = 'scene';
-    scene.innerHTML = '';
     scene.dataset.type = lv.type;
     scene.dataset.level = lv.id;
 
@@ -496,10 +501,11 @@
   }
 
   function statusFor(lv) {
-    if (lv.type === 'find' || lv.type === 'shadow') return 'Посмотри на картинки и нажми на нужную.';
+    if (lv.type === 'reveal') return 'Нажимай на птичек и открывай их.';
+    if (lv.type === 'find') return 'Посмотри на картинки и нажми на нужную.';
     if (lv.type === 'words') return 'Выбери слово.';
     if (lv.type === 'feed') return 'Выбери еду.';
-    if (lv.type === 'count') return 'Посчитай и выбери слово.';
+    if (lv.type === 'clapcount') return 'Посчитай птичек и нажми на ладошки столько же раз.';
     return 'Выбери картинку.';
   }
 
@@ -632,17 +638,101 @@
     setTimeout(() => answer.classList.remove('hint-pulse'), 2400);
   }
 
+  /**
+   * «Пропустить» сразу уводит к следующему заданию (в конце — к финалу).
+   * Раньше оно только показывало «ДАЛЬШЕ», и это путало.
+   */
   function skipLevel() {
-    setStatus('Пропустили. Ничего страшного.', '');
-    $('#btn-next').hidden = false;
-    $('#btn-next').focus({ preventScroll: true });
-    $('#progress-bar').style.width = `${((state.pos + 1) / state.queue.length) * 100}%`;
-    state.solved = true;
-    $$('.card[data-answer]', $('#scene')).forEach((el) => {
-      el.classList.add('is-done');
-    });
+    if (state.skipping) return;
+    state.skipping = true;
     sfx.soft();
+    stopVoice();
+    const btn = $('#btn-next');
+    btn.hidden = true;
+    setTimeout(() => {
+      state.skipping = false;
+      if (state.pos + 1 >= state.queue.length) {
+        finish();
+      } else {
+        state.pos += 1;
+        openLevel(state.queue[state.pos]);
+      }
+    }, 180);
   }
+
+  /* ---------- reveal: нажми на всех и открой ---------- */
+  function renderReveal(root, lv) {
+    const cards = lv.options.map((id) => birdCard(id, {
+      shadow: true, hideLabel: true, cls: 'revealcard',
+    })).join('');
+    root.innerHTML = `<div class="scenein">
+      <div class="grid-pics cols-2 revealgrid">${cards}</div>
+    </div>`;
+    const total = lv.options.length;
+    let opened = 0;
+    $$('.revealcard', root).forEach((c) => { c.dataset.shadow = '1'; });
+
+    root.addEventListener('click', (e) => {
+      const card = e.target.closest('.revealcard');
+      if (!card) return;
+      const id = card.dataset.bird;
+      sfx.tap();
+      staticPex(2);
+
+      // уже открыта — просто называем ещё раз
+      if (card.classList.contains('is-revealed')) {
+        say(`bird-${id}`, { text: birdName(id) });
+        return;
+      }
+      card.classList.add('is-revealed', 'is-checked');
+      card.innerHTML = `<span class="pic">${imgFor(birds[id].img)}</span>${label(birdName(id))}`;
+      const found = $$('.revealcard.is-revealed', root).length;
+      opened += 1;
+      say(`bird-${id}`, { text: birdName(id) });
+      if (found === total) {
+        setStatus('Молодец! Все птички нашлись.', 'good');
+        const last = $$('.revealcard', root)[total - 1];
+        if (last) success(last, lv);
+      } else {
+        setStatus(`Открыто ${found} из ${total}. Нажми на остальных.`, 'good');
+      }
+    });
+  }
+  RENDERERS['reveal'] = renderReveal;
+
+  /* ---------- clap-count: хлопни столько же раз, сколько птиц ---------- */
+  function renderClapCount(root, lv) {
+    const bird = birds[lv.bird];
+    const items = Array.from({ length: lv.count }, () => `
+      <span class="ccbird" aria-hidden="true">${imgFor(bird.img)}</span>`).join('');
+    const dots = Array.from({ length: lv.count }, (_, i) => `
+      <button type="button" class="clapdot" data-dot="${i}" data-answer="1" aria-label="Хлопок ${i + 1}">
+        <span class="clapdot__n" aria-hidden="true">${C.UI.hand}</span>
+      </button>`).join('');
+    root.innerHTML = `<div class="scenein countstack clapcount">
+      <div class="ccbirds" aria-label="${esc(bird.name)}">${items}</div>
+      <div class="clapdots">${dots}</div>
+    </div>`;
+    setStatus('Посчитай птичек и нажми на ладошки столько же раз.', '');
+    let done = 0;
+    root.addEventListener('click', (e) => {
+      const dot = e.target.closest('.clapdot');
+      if (!dot) return;
+      if (dot.classList.contains('is-checked')) return;
+      dot.classList.add('is-checked', 'is-clap');
+      // сначала называем птицу, потом звук хлопка — так счёт слышен
+      say(`bird-${lv.bird}`, { text: bird.name });
+      sfx.tap();
+      done += 1;
+      staticPex(2);
+      if (done === lv.count) {
+        success(dot, lv);
+      } else {
+        setStatus(`Хлопнул ${done} ${plural(done, 'раз', 'раза', 'раз')}. Ещё ${lv.count - done}.`, 'good');
+      }
+    });
+  }
+  RENDERERS['clapcount'] = renderClapCount;
 
   /* ---------- find / shadow ---------- */
   function renderFind(root, lv) {
@@ -653,11 +743,15 @@
         </div>
         <div class="sample__tag">образец</div>
       </div>` : '';
-    const cards = lv.options.map((id) => birdCard(id, {
-      correct: id === lv.answer,
-      shadow: lv.type === 'shadow',
-      hideLabel: lv.type === 'shadow',
-    })).join('');
+    const cards = lv.options.map((id) => {
+      const isSmall = !!lv.small && id !== lv.answer;
+      return birdCard(id, {
+        correct: id === lv.answer,
+        shadow: lv.type === 'shadow',
+        hideLabel: lv.type === 'shadow',
+        cls: isSmall ? 'is-small' : '',
+      });
+    }).join('');
     root.innerHTML = lead
       ? `<div class="scenein leadstack">
           ${lead}
@@ -860,6 +954,16 @@
     const lv = state.lv;
     if (!lv || state.solved) return false;
     const root = $('#scene');
+    if (lv.type === 'reveal') {
+      // «кто спрятался»: открыть нужно всех
+      $$('.revealcard:not(.is-revealed)', root).forEach((c) => c.click());
+      return true;
+    }
+    if (lv.type === 'clapcount') {
+      // «посчитай и хлопни»: все ладошки
+      $$('.clapdot:not(.is-checked)', root).forEach((c) => c.click());
+      return true;
+    }
     const answer = root.querySelector('[data-answer="1"]');
     if (answer) answer.click();
     return true;

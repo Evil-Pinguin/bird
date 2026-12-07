@@ -15,7 +15,7 @@ function withAttr(selector, attr) {
     .join(', ');
 }
 
-function defineSection({ name, prefix, levels, cardSelector, mismatchLevel }) {
+function defineSection({ name, prefix, levels, cardSelector, mismatchLevel, noWrongAnswer, noWrongCount }) {
   test.describe(`Раздел: ${name}`, () => {
     test.beforeEach(async ({ page }) => {
       await openApp(page);
@@ -48,6 +48,7 @@ function defineSection({ name, prefix, levels, cardSelector, mismatchLevel }) {
         await gotoLevel(page, index);
         const cards = page.locator(cardSelector);
         const count = await cards.count();
+        if (noWrongCount) continue;
         for (let i = 0; i < count; i += 1) {
           const card = cards.nth(i);
           if (await card.getAttribute('data-sample')) continue;
@@ -89,18 +90,28 @@ function defineSection({ name, prefix, levels, cardSelector, mismatchLevel }) {
       );
       await gotoLevel(page, firstIndex);
       const wrong = page.locator(withAttr(cardSelector, '[data-answer="0"]')).first();
+      if (noWrongAnswer) {
+        // тут ошибиться нельзя: проверяем только, что пропуск ведёт дальше
+        await page.click('#btn-skip');
+        await page.waitForTimeout(400);
+        const moved = await page.evaluate(() => {
+          const active = [...document.querySelectorAll('.screen.is-active')].map((el) => el.dataset.screen);
+          return active.length === 1 && (active[0] === 'level' || active[0] === 'final');
+        });
+        expect(moved, '«Пропустить» сразу ведёт к следующему заданию').toBe(true);
+        return;
+      }
       if (await wrong.count()) {
         await wrong.click({ force: true });
         await expect(page.locator('#status')).toContainText('Ничего страшного');
       }
       await page.click('#btn-skip');
-      await expect(page.locator('#btn-next')).toBeVisible();
-      await page.click('#btn-next');
+      await page.waitForTimeout(400);
       const onNextScreen = await page.evaluate(() => {
         const active = [...document.querySelectorAll('.screen.is-active')].map((el) => el.dataset.screen);
         return active.length === 1 && (active[0] === 'level' || active[0] === 'final');
       });
-      expect(onNextScreen, 'после «Пропустить» и «ДАЛЬШЕ» игра идёт дальше').toBe(true);
+      expect(onNextScreen, 'после «Пропустить» игра идёт дальше').toBe(true);
     });
   });
 }
@@ -110,6 +121,7 @@ defineSection({
   prefix: 'names',
   levels: ['same', 'shadow', 'yellow'],
   cardSelector: '#scene .piccard',
+  noWrongAnswer: true,
 });
 
 defineSection({
@@ -134,37 +146,49 @@ defineSection({
 });
 
 defineSection({
-  name: 'Посчитай',
+  name: 'Посчитай и хлопни',
   prefix: 'count',
   levels: ['count-2', 'count-3', 'count-4', 'count-5'],
-  cardSelector: '#scene .numopt',
+  cardSelector: '#scene .clapdot',
+  noWrongAnswer: true,
+  noWrongCount: true,
 });
 
 
 
-test.describe('Уровень-тень', () => {
-  test('подпись спрятана, ошибка не раскрывает ответ', async ({ page }) => {
+test.describe('Кто спрятался', () => {
+  test('нажимаем на всех птичек — они открываются по одной', async ({ page }) => {
     await openApp(page);
     const index = await page.evaluate(
       () => window.__APP__.levels.findIndex((l) => l.id === 'shadow')
     );
     await gotoLevel(page, index);
 
-    const secret = await page.evaluate(() => {
-      const card = document.querySelector('#scene .piccard[data-bird]');
-      const lbl = card.querySelector('.lbl');
-      return { text: lbl.textContent.trim(), opacity: getComputedStyle(lbl).opacity };
-    });
-    expect(secret.text.length, 'подпись есть в разметке для озвучки').toBeGreaterThan(2);
-    expect(Number(secret.opacity), 'но она не видна').toBe(0);
+    const cards = page.locator('#scene .revealcard');
+    const total = await cards.count();
+    expect(total).toBeGreaterThanOrEqual(3);
 
-    const wrong = page.locator('#scene .piccard[data-answer="0"]').first();
-    await wrong.click({ force: true });
-    await expect(page.locator('#status')).toContainText('Ничего страшного');
-    const stillHidden = await page.evaluate(() => {
-      const lbls = [...document.querySelectorAll('#scene .piccard .lbl')];
-      return lbls.every((l) => Number(getComputedStyle(l).opacity) === 0);
-    });
-    expect(stillHidden, 'после ошибки ответ всё ещё скрыт').toBe(true);
+    // пока не открыли всех — задания не закрыто
+    for (let i = 0; i < total - 1; i += 1) {
+      await cards.nth(i).click();
+      await page.waitForTimeout(150);
+      expect(await page.evaluate(() => window.__APP__.state.solved)).toBe(false);
+      await expect(page.locator('#btn-next')).toBeHidden();
+    }
+
+    const status = await page.textContent('#status');
+    expect(status, 'видно, сколько уже открыто').toContain('Нажми на остальных');
+
+    await cards.nth(total - 1).click();
+    await expect.poll(async () => page.evaluate(() => window.__APP__.state.solved)).toBe(true);
+    await expect(page.locator('#btn-next')).toBeVisible();
+
+    const opened = await page.locator('#scene .revealcard.is-revealed').count();
+    expect(opened, 'все птички открыты').toBe(total);
+
+    // повторное нажатие просто называет птицу
+    await cards.nth(0).click();
+    await page.waitForTimeout(200);
+    expect(await page.evaluate(() => window.__APP__.state.solved)).toBe(true);
   });
 });

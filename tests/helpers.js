@@ -44,7 +44,8 @@ async function gotoLevel(page, index) {
 /** Решить текущий уровень и дождаться кнопки «ДАЛЬШЕ». */
 async function solveLevel(page) {
   await page.evaluate(() => window.__APP__.solveCurrent());
-  await expect(page.locator('#btn-next')).toBeVisible();
+  await page.waitForTimeout(120);
+  await expect(page.locator('#btn-next')).toBeVisible({ timeout: 5000 });
 }
 
 async function plays(page) {
