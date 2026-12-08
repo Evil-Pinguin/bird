@@ -196,6 +196,8 @@ const SECTIONS = [
   { id: 'body', title: 'Части птицы', icon: 'parts', pex: ['look', 'find', 'tap'], levels: ['body-beak', 'body-tail', 'body-wing'] },
   { id: 'row', title: 'Продолжи ряд', icon: 'pattern', pex: ['look', 'think', 'tap'], levels: ['row-basic', 'row-trio'] },
   { id: 'vanish', title: 'Кто исчез?', icon: 'vanish', pex: ['look', 'think', 'find'], levels: ['vanish-1', 'vanish-2'] },
+  { id: 'catch', title: 'Поймай птичку', icon: 'catch', pex: ['look', 'tap'], levels: ['catch-1', 'catch-2'] },
+  { id: 'homes', title: 'Два домика', icon: 'houses', pex: ['look', 'think', 'tap'], levels: ['homes-big', 'homes-small'] },
 ];
 
 /*
@@ -454,7 +456,59 @@ const LEVELS = [
     answer: 'dove',
   },
 
-  /* ---------- 9. В самом конце: что делает ворона ---------- */
+  /* ---------- 9. Поймай птичку: снежинки мешают ---------- */
+  {
+    id: 'catch-1',
+    section: 'catch',
+    type: 'catch',
+    q: 'q-catch',
+    say: 'Ловить нужно только птичек. Снежинки не трогай.',
+    pex: ['look', 'tap'],
+    title: 'Поймай птичку',
+    birds: ['tit', 'bullfinch', 'crow', 'sparrow'],
+    snow: 4,
+    time: 45,
+  },
+  {
+    id: 'catch-2',
+    section: 'catch',
+    type: 'catch',
+    q: 'q-catch',
+    say: 'Ловить нужно только птичек. Снежинки не трогай.',
+    pex: ['look', 'tap'],
+    title: 'Поймай птичку',
+    birds: ['dove', 'magpie', 'goldfinch', 'tit', 'sparrow'],
+    snow: 6,
+    time: 45,
+  },
+
+  /* ---------- 10. Два домика: большие и маленькие ---------- */
+  {
+    id: 'homes-big',
+    section: 'homes',
+    type: 'homes',
+    q: 'q-homes-big',
+    say: 'Разложи птичек по домикам. В большой домик — больших птиц.',
+    pex: ['look', 'think', 'tap'],
+    title: 'Большие и маленькие',
+    big: ['crow', 'magpie', 'dove'],
+    small: ['sparrow', 'tit', 'goldfinch'],
+    lead: 'big',
+  },
+  {
+    id: 'homes-small',
+    section: 'homes',
+    type: 'homes',
+    q: 'q-homes-small',
+    say: 'Разложи птичек по домикам. В маленький домик — маленьких птиц.',
+    pex: ['look', 'think', 'tap'],
+    title: 'Большие и маленькие',
+    big: ['crow', 'dove', 'woodpecker'],
+    small: ['tit', 'sparrow', 'nuthatch'],
+    lead: 'small',
+  },
+
+  /* ---------- 11. В самом конце: что делает ворона ---------- */
   {
     id: 'caws-word',
     section: 'voice',

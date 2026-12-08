@@ -7,15 +7,15 @@ test.describe('Стартовый экран', () => {
     await openApp(page);
     await expect(page.locator('#screen-start h1')).toHaveText('Зимующие птицы');
     await expect(page.locator('#showcase .piccard')).toHaveCount(10);
-    await expect(page.locator('#sections .section')).toHaveCount(8);
-    await expect(page.locator('#start-all')).toContainText('ВСЕ 20 УРОВНЕЙ ПО ПОРЯДКУ');
+    await expect(page.locator('#sections .section')).toHaveCount(10);
+    await expect(page.locator('#start-all')).toContainText('ВСЕ 24 УРОВНЯ ПО ПОРЯДКУ');
   });
 
   test('кнопка «Все уровни» запускает уровни по порядку', async ({ page }) => {
     await openApp(page);
     await page.click('#start-all');
     await expect(page.locator('#screen-level')).toHaveClass(/is-active/);
-    await expect(page.locator('#progress-text')).toHaveText('1 / 20');
+    await expect(page.locator('#progress-text')).toHaveText('1 / 24');
     expect(await page.getAttribute('#scene', 'data-level')).toBe('same');
   });
 
@@ -179,7 +179,7 @@ test.describe('Нет прокрутки', () => {
         expect(sizesNow.bsh, `${label}: прокрутка body`).toBeLessThanOrEqual(sizesNow.ch);
       };
       await check('старт');
-      for (let i = 0; i < 20; i++) {
+      for (let i = 0; i < 24; i++) {
         await page.evaluate((n) => window.__APP__.openLevel(n), i);
         await page.waitForTimeout(60);
         await check(`уровень ${i + 1}`);
@@ -278,7 +278,13 @@ test.describe('Вопросы уровней', () => {
     );
 
     // один вопрос делят задания одного вида: счёт и «кто исчез»
-    const groupOf = (q) => (q === 'q-clapcount' ? 'count' : q === 'q-vanish' ? 'vanish' : q);
+    const groupOf = (q) => ({
+      'q-clapcount': 'count',
+      'q-vanish': 'vanish',
+      'q-catch': 'catch',
+      'q-homes-big': 'homes',
+      'q-homes-small': 'homes',
+    }[q] || q);
     const seen = new Map();
     rows.forEach((r) => {
       const g = groupOf(r.q);
@@ -288,6 +294,8 @@ test.describe('Вопросы уровней', () => {
 
     expect(seen.get('count')).toEqual(['count-2', 'count-3', 'count-4', 'count-5']);
     expect(seen.get('vanish')).toEqual(['vanish-1', 'vanish-2']);
+    expect(seen.get('catch')).toEqual(['catch-1', 'catch-2']);
+    expect(seen.get('homes')).toEqual(['homes-big', 'homes-small']);
 
     // остальные задания не переиспользуют чужой вопрос
     const others = rows

@@ -248,6 +248,13 @@
   };
 
   /* ---------- Картинки ---------- */
+  /** Птица с прозрачным фоном (если вырезка есть, иначе обычный рисунок). */
+  function imgForCut(name) {
+    const cut = ASSETS.images && ASSETS.images[`${name}-cut`];
+    if (cut) return `<img class="cutimg" src="${cut}" alt="" draggable="false" decoding="async">`;
+    return imgFor(name);
+  }
+
   function imgFor(name) {
     const src = (ASSETS.images && ASSETS.images[name]) || '';
     if (src) return `<img src="${src}" alt="" draggable="false" decoding="async">`;
@@ -323,7 +330,7 @@
       </button>`;
     }).join('');
 
-    $('#start-all').innerHTML = `${C.UI.play}<span>ВСЕ ${levels.length} УРОВНЕЙ ПО ПОРЯДКУ ▶</span>`;
+    $('#start-all').innerHTML = `${C.UI.play}<span>ВСЕ ${levels.length} ${plural(levels.length, 'УРОВЕНЬ', 'УРОВНЯ', 'УРОВНЕЙ').toUpperCase()} ПО ПОРЯДКУ ▶</span>`;
 
     renderBuild();
   }
@@ -400,6 +407,9 @@
     'q-row': 'Продолжи ряд. Какая птица следующая?',
     'q-row-trio': 'Продолжи ряд из трёх птиц. Какая птица следующая?',
     'q-vanish': 'Посмотри на птичек. Потом одна исчезнет. Кто исчез?',
+    'q-catch': 'Ловить нужно только птичек. Снежинки не трогай.',
+    'q-homes-big': 'Разложи птичек по домикам. В большой домик — больших птиц.',
+    'q-homes-small': 'Разложи птичек по домикам. В маленький домик — маленьких птиц.',
     'q-feed-sun': 'Покорми синицу. Дай ей семечко.',
     'q-feed-berry': 'Покорми снегиря. Дай ему ягодку.',
     'q-count': 'Посчитай птичек и хлопни столько же раз.',
@@ -474,6 +484,11 @@
   function openLevel(levelIndex) {
     const lv = levels[levelIndex];
     if (!state.queue.length) state.queue = [levelIndex];
+    // останавливаем движущиеся задания прошлого уровня
+    if (typeof window.__STOP_SCENE__ === 'function') {
+      window.__STOP_SCENE__();
+      window.__STOP_SCENE__ = null;
+    }
     state.lv = lv;
     state.attempts = 0;
     state.solved = false;
@@ -507,6 +522,8 @@
   }
 
   function statusFor(lv) {
+    if (lv.type === 'catch') return 'Нажимай только на птичек. Снежинки не трогай.';
+    if (lv.type === 'homes') return 'Нажми на птичку, потом на её домик.';
     if (lv.type === 'parts') return 'Найди часть птицы и нажми на неё.';
     if (lv.type === 'pattern') return 'Посмотри на ряд и выбери, кто будет следующим.';
     if (lv.type === 'vanish') return 'Посмотри на птичек и запомни их.';
@@ -888,6 +905,253 @@
   }
   RENDERERS['vanish'] = renderVanish;
 
+  /* ---------- homes: разложи птиц по двум домикам ---------- */
+  /**
+   * Сверху летят птицы, снизу два домика: «Большие» и «Маленькие».
+   * Нажимаем птицу (она подсвечивается и называет себя), затем домик:
+   * верный — птица улетает в домик, неверный — мягкая подсказка.
+   */
+  function renderHomes(root, lv) {
+    const isBig = (id) => !!(birds[id] && birds[id].big);
+    const order = [];
+    // перемешиваем так, чтобы большие и маленькие шли вперемешку
+    lv.big.forEach((id, i) => order.push(id));
+    lv.small.forEach((id, i) => order.splice(i * 2 + 1, 0, id));
+    const all = lv.big.concat(lv.small);
+    const mixed = order.filter((id, i, a) => a.indexOf(id) === i);
+    const flyers = mixed.map((id) => `
+      <button type="button" class="homebird" data-bird="${id}" aria-label="${esc(birdName(id))}">
+        <span class="homebird__pic">${imgFor(birds[id].img)}</span>
+      </button>`).join('');
+    root.innerHTML = `<div class="scenein homescene">
+      <div class="homefly" aria-label="Птицы, которым нужен домик">${flyers}</div>
+      <div class="homerow">
+        <button type="button" class="homecard homecard--big" data-house="big" aria-label="Большой домик">
+          <span class="homecard__roof" aria-hidden="true"></span>
+          <span class="homecard__name">Большие</span>
+          <span class="homecard__slot" aria-hidden="true"></span>
+        </button>
+        <button type="button" class="homecard homecard--small" data-house="small" aria-label="Маленький домик">
+          <span class="homecard__roof" aria-hidden="true"></span>
+          <span class="homecard__name">Маленькие</span>
+          <span class="homecard__slot" aria-hidden="true"></span>
+        </button>
+      </div>
+    </div>`;
+    setStatus('Нажми на птичку, потом на её домик.', '');
+
+    let picked = null;
+    let placed = 0;
+    root.addEventListener('click', (e) => {
+      const birdEl = e.target.closest('.homebird');
+      const houseEl = e.target.closest('.homecard');
+      if (birdEl) {
+        if (state.solved || birdEl.classList.contains('is-placed')) return;
+        $$('.homebird', root).forEach((b) => b.classList.toggle('is-picked', b === birdEl));
+        picked = birdEl;
+        sfx.tap();
+        staticPex(1);
+        say(`bird-${birdEl.dataset.bird}`, { text: birdName(birdEl.dataset.bird) });
+        setStatus(`Куда посадим ${birdName(birdEl.dataset.bird).toLowerCase()}? Нажми на домик.`, '');
+        return;
+      }
+      if (!houseEl) return;
+      if (!picked) {
+        sfx.soft();
+        houseEl.classList.add('soft-wrong');
+        setTimeout(() => houseEl.classList.remove('soft-wrong'), 800);
+        setStatus('Сначала выбери птичку.', 'soft');
+        return;
+      }
+      if (state.solved) return;
+      const birdId = picked.dataset.bird;
+      const right = isBig(birdId) ? 'big' : 'small';
+      if (houseEl.dataset.house !== right) {
+        gentleMiss(houseEl, lv);
+        houseEl.classList.add('soft-wrong');
+        setTimeout(() => houseEl.classList.remove('soft-wrong'), 800);
+        setStatus(
+          `${birdName(birdId)} — ${isBig(birdId) ? 'большая' : 'маленькая'} птица. Посмотри ещё раз.`,
+          'soft'
+        );
+        return;
+      }
+      sfx.good();
+      staticPex(2);
+      picked.classList.remove('is-picked');
+      picked.classList.add('is-placed');
+      const slot = houseEl.querySelector('.homecard__slot');
+      const mini = document.createElement('span');
+      mini.className = 'homeslot__bird';
+      mini.innerHTML = imgForCut(birds[birdId].img);
+      slot.appendChild(mini);
+      normalizeHomeSizes(root);
+      houseEl.classList.add('is-filled');
+      placed += 1;
+      picked = null;
+      if (placed === all.length) {
+        setStatus('Молодец! Все птички в домиках.', 'good');
+        success(houseEl, lv);
+        return;
+      }
+      setStatus(`Молодец! Осталось ${all.length - placed} ${plural(all.length - placed, 'птичка', 'птички', 'птичек')}.`, 'good');
+    });
+  }
+  RENDERERS['homes'] = renderHomes;
+
+  /* ---------- catch: ловим птичек, снежинки не трогаем ---------- */
+  /**
+   * По сцене летают птицы и снежинки. Птицу поймали — она улетает с мягким
+   * звуком и появляется снова в другом месте. На снежинку нажали — она тает,
+   * без наказания. Все птицы пойманы (каждая хотя бы раз) — задание готово.
+   */
+  function renderCatch(root, lv) {
+    const snowflake = (i) => `
+      <span class="snowflake" data-snow="${i}" aria-hidden="true">
+        <svg viewBox="0 0 40 40" fill="none" stroke="#9cc3f0" stroke-width="3" stroke-linecap="round">
+          <path d="M20 4v32M5.2 12l29.6 16M34.8 12 5.2 28"/>
+          <path d="M20 9.5l-3.4-3.4M20 9.5l3.4-3.4M20 30.5l-3.4 3.4M20 30.5l3.4 3.4"/>
+        </svg>
+      </span>`;
+    const birdsHtml = lv.birds.map((id, i) => `
+      <button type="button" class="flybird" data-bird="${id}" aria-label="${esc(birdName(id))}">
+        <span class="flybird__pic">${imgForCut(birds[id].img)}</span>
+      </button>`).join('');
+    const snowHtml = Array.from({ length: lv.snow }, (_, i) => snowflake(i)).join('');
+    root.innerHTML = `<div class="scenein catchscene">
+      <div class="catchsky" aria-label="Птицы и снежинки">
+        <div class="catchfish">${snowHtml}</div>
+        ${birdsHtml}
+      </div>
+    </div>`;
+    setStatus(`Поймай всех птичек: ${lv.birds.length}. Снежинки не трогай.`, '');
+
+    const rnd = (a, b) => a + Math.random() * (b - a);
+    const placed = new Map(); // element -> {x, y, vx, vy}
+    const sky = root.querySelector('.catchsky');
+    const size = () => ({ w: sky.clientWidth, h: sky.clientHeight });
+    const birdSize = () => Math.max(54, Math.min(150, Math.round(sky.clientWidth * 0.13)));
+
+    // не даём двум фигурам появиться друг на друге
+    function freeSpot(el, w, h, bw) {
+      const others = [...placed.entries()].filter(([o]) => o !== el);
+      for (let attempt = 0; attempt < 40; attempt += 1) {
+        const x = rnd(0, Math.max(0, w - bw));
+        const y = rnd(0, Math.max(0, h - bw));
+        const overlap = others.some(([, p]) => {
+          const dx = x + bw / 2 - (p.x + p.bw / 2);
+          const dy = y + bw / 2 - (p.y + p.bw / 2);
+          return Math.hypot(dx, dy) < (bw + p.bw) * 0.62;
+        });
+        if (!overlap) return { x, y };
+      }
+      return { x: rnd(0, Math.max(0, w - bw)), y: rnd(0, Math.max(0, h - bw)) };
+    }
+
+    function park(el, initial) {
+      const { w, h } = size();
+      const s = birdSize();
+      const bw = el.classList.contains('snowflake') ? s * 0.62 : s;
+      const spot = initial ? freeSpot(el, w, h, bw) : freeSpot(el, w, h, bw);
+      const x = spot.x;
+      const y = spot.y;
+      const speed = el.classList.contains('snowflake') ? rnd(8, 22) : rnd(14, 34);
+      const ang = rnd(0, Math.PI * 2);
+      el.style.width = `${bw}px`;
+      el.style.height = `${bw}px`;
+      el.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+      placed.set(el, { x, y, vx: Math.cos(ang) * speed, vy: Math.sin(ang) * speed, bw });
+    }
+
+    let raf = 0;
+    let last = 0;
+    const step = (t) => {
+      if (!last) last = t;
+      let dt = Math.min(0.05, (t - last) / 1000);
+      last = t;
+      const { w, h } = size();
+      if (w > 0) {
+        placed.forEach((p, el) => {
+          if (el.classList.contains('is-gone') || el.classList.contains('is-melted')) return;
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          if (p.x < 0) { p.x = 0; p.vx = Math.abs(p.vx); }
+          if (p.x > w - p.bw) { p.x = w - p.bw; p.vx = -Math.abs(p.vx); }
+          if (p.y < 0) { p.y = 0; p.vy = Math.abs(p.vy); }
+          if (p.y > h - p.bw) { p.y = h - p.bw; p.vy = -Math.abs(p.vy); }
+          el.style.transform = `translate3d(${p.x}px, ${p.y}px, 0)`;
+        });
+      }
+      raf = requestAnimationFrame(step);
+    };
+
+    const birdEls = $$('.flybird', root);
+    const flakes = $$('.snowflake', root);
+    [...birdEls, ...flakes].forEach((el) => park(el, true));
+    raf = requestAnimationFrame(step);
+    window.__STOP_SCENE__ = () => cancelAnimationFrame(raf);
+
+    const caught = new Set();
+    birdEls.forEach((b) => b.classList.add('is-flying'));
+
+    root.addEventListener('click', (e) => {
+      const flake = e.target.closest('.snowflake');
+      if (flake) {
+        if (flake.classList.contains('is-melted')) return;
+        if (state.solved) return;
+        sfx.soft();
+        flake.classList.add('is-melted');
+        setStatus('Это снежинка, она не птичка. Ловим только птичек.', 'soft');
+        setTimeout(() => {
+          if (state.solved) return;
+          flake.classList.remove('is-melted');
+          park(flake, false);
+          // возвращаем подсказку задания: снежинку задели случайно
+          setStatus(`Поймай всех птичек: ${lv.birds.length}. Снежинки не трогай.`, '');
+        }, 700);
+        return;
+      }
+      const birdEl = e.target.closest('.flybird');
+      if (!birdEl) return;
+      if (state.solved || birdEl.classList.contains('is-gone')) return;
+      sfx.tap();
+      staticPex(1);
+      const id = birdEl.dataset.bird;
+      say(`bird-${id}`, { text: birdName(id) });
+      caught.add(id);
+      birdEl.classList.add('is-gone');
+      setTimeout(() => {
+        // птичка улетела и возвращается в новое место
+        if (state.solved) return;
+        birdEl.classList.remove('is-gone');
+        park(birdEl, false);
+      }, 1600);
+      const left = lv.birds.length - caught.size;
+      if (left <= 0) {
+        // все разные птицы пойманы: убираем снежинки и закрываем задание
+        $$('.snowflake', root).forEach((f) => f.classList.add('is-melted'));
+        success(birdEl, lv);
+      } else {
+        setStatus(`Поймал! Осталось ${left} ${plural(left, 'птичка', 'птички', 'птичек')}.`, 'good');
+      }
+    });
+  }
+
+  /* ---------- Птицы в домиках одной величины: сравнивать легче ---------- */
+  function normalizeHomeSizes(root) {
+    const slot = root.querySelector('.homecard__slot');
+    if (!slot) return;
+    const base = slot.clientWidth / 2.4;
+    $$('.homeslot__bird', root).forEach((el) => {
+      if (el.dataset.sized) return;
+      el.dataset.sized = '1';
+      el.style.width = `${base}px`;
+      el.style.height = `${base}px`;
+    });
+  }
+  RENDERERS['catch'] = renderCatch;
+
+
 
   /* ---------- clap-count: хлопни столько же раз, сколько птиц ---------- */
   function renderClapCount(root, lv) {
@@ -1158,6 +1422,21 @@
       if (card) card.click();
       return true;
     }
+    if (lv.type === 'catch') {
+      // ловим по одной каждую птицу
+      $$('.flybird:not(.is-gone)', root).forEach((b) => b.click());
+      return true;
+    }
+    if (lv.type === 'homes') {
+      $$('.homebird:not(.is-placed)', root).forEach((b) => {
+        b.click();
+        const id = b.dataset.bird;
+        const big = !!(birds[id] && birds[id].big);
+        const house = root.querySelector(`.homecard[data-house="${big ? 'big' : 'small'}"]`);
+        if (house) house.click();
+      });
+      return true;
+    }
     if (lv.type === 'parts') {
       const dot = root.querySelector('.partdot[data-answer="1"]');
       if (dot) dot.click();
@@ -1209,6 +1488,43 @@
   function bind() {
     bindPex();
     $('#start-settings').addEventListener('click', openSettings);
+
+    /* ---------- Во весь экран: адресная строка не мешает на планшете ---------- */
+    const fullBtns = [$('#start-full'), $('#lv-full')].filter(Boolean);
+    const isFull = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+    const syncFullBtns = () => {
+      fullBtns.forEach((b) => {
+        b.innerHTML = isFull() ? C.UI.exitfull : C.UI.full;
+        b.setAttribute('aria-label', isFull() ? 'Выйти из полного экрана' : 'Во весь экран');
+        b.title = b.getAttribute('aria-label');
+        b.setAttribute('aria-pressed', isFull() ? 'true' : 'false');
+      });
+    };
+    const toggleFull = () => {
+      const el = document.documentElement;
+      try {
+        if (isFull()) {
+          (document.exitFullscreen || document.webkitExitFullscreen || (() => {})).call(document);
+        } else {
+          const req = el.requestFullscreen || el.webkitRequestFullscreen;
+          if (req) {
+            const res = req.call(el, { navigationUI: 'hide' });
+            if (res && res.catch) res.catch(() => {});
+          }
+        }
+      } catch (e) { /* браузер может запретить — не мешаем играть */ }
+    };
+    fullBtns.forEach((b) => b.addEventListener('click', () => { sfx.tap(); toggleFull(); }));
+    document.addEventListener('fullscreenchange', syncFullBtns);
+    document.addEventListener('webkitfullscreenchange', syncFullBtns);
+    const bootFullBtn = $('#start-full');
+    if (bootFullBtn) bootFullBtn.innerHTML = C.UI.full;
+    const lvFullBtn = $('#lv-full');
+    if (lvFullBtn) lvFullBtn.innerHTML = C.UI.full;
+    if (!document.documentElement.requestFullscreen && !document.documentElement.webkitRequestFullscreen) {
+      // на iPhone полноэкранного режима для сайтов нет — кнопку не показываем
+      fullBtns.forEach((b) => { b.hidden = true; });
+    }
     $('#lv-settings').addEventListener('click', openSettings);
 
     $('#start-all').addEventListener('click', () => {

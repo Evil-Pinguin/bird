@@ -192,6 +192,23 @@ defineSection({
   noWrongAnswer: true,
 });
 
+defineSection({
+  name: 'Поймай птичку',
+  prefix: 'catch',
+  levels: ['catch-1', 'catch-2'],
+  cardSelector: '#scene .flybird',
+  noWrongCount: true,
+  moving: true,
+});
+
+defineSection({
+  name: 'Два домика',
+  prefix: 'homes',
+  levels: ['homes-big', 'homes-small'],
+  cardSelector: '#scene .homebird',
+  noWrongCount: true,
+});
+
 
 
 test.describe('Кто спрятался', () => {
@@ -228,5 +245,101 @@ test.describe('Кто спрятался', () => {
     await cards.nth(0).click();
     await page.waitForTimeout(200);
     expect(await page.evaluate(() => window.__APP__.state.solved)).toBe(true);
+  });
+});
+
+test.describe('Поймай птичку: правила игры', () => {
+  test('снежинка тает и не засчитывается как пойманная птица', async ({ page }) => {
+    await openApp(page);
+    const index = await page.evaluate(
+      () => window.__APP__.levels.findIndex((l) => l.id === 'catch-1')
+    );
+    await gotoLevel(page, index);
+    await page.waitForTimeout(300);
+
+    const before = await page.textContent('#status');
+    await page.locator('#scene .snowflake').first().click({ force: true });
+    await expect(page.locator('#status')).toContainText('снежинка');
+    expect(await page.evaluate(() => window.__APP__.state.solved), 'задание не решено').toBe(false);
+
+    // снежинка возвращается и снова ловится — это не ошибка
+    await page.waitForTimeout(900);
+    await expect(page.locator('#status')).toHaveText(before);
+    expect(await page.evaluate(() => window.__APP__.state.solved)).toBe(false);
+  });
+
+  test('птица улетает и возвращается, каждая засчитывается один раз', async ({ page }) => {
+    await openApp(page);
+    const index = await page.evaluate(
+      () => window.__APP__.levels.findIndex((l) => l.id === 'catch-1')
+    );
+    await gotoLevel(page, index);
+    await page.waitForTimeout(300);
+
+    const total = await page.locator('#scene .flybird').count();
+    expect(total).toBeGreaterThanOrEqual(3);
+    const bird = page.locator('#scene .flybird').first();
+    const id = await bird.getAttribute('data-bird');
+
+    await bird.click({ force: true });
+    await expect.poll(async () => page.locator(`#scene .flybird[data-bird="${id}"]`).evaluate(
+      (el) => el.classList.contains('is-gone')
+    )).toBe(true);
+    await expect(page.locator('#status')).toContainText('Осталось');
+
+    // вернулась — и повторное нажатие не увеличивает счёт
+    await expect.poll(async () => page.locator(`#scene .flybird[data-bird="${id}"]`).evaluate(
+      (el) => !el.classList.contains('is-gone')
+    ), { timeout: 4000 }).toBe(true);
+    await page.locator(`#scene .flybird[data-bird="${id}"]`).click({ force: true });
+    expect(await page.evaluate(() => window.__APP__.state.solved), 'одной птицы мало').toBe(false);
+  });
+});
+
+test.describe('Два домика: правила игры', () => {
+  test('неверный домик не принимает птицу, верный — принимает', async ({ page }) => {
+    await openApp(page);
+    const index = await page.evaluate(
+      () => window.__APP__.levels.findIndex((l) => l.id === 'homes-big')
+    );
+    await gotoLevel(page, index);
+
+    const data = await page.evaluate(() => {
+      const lv = window.__APP__.levels.find((l) => l.id === 'homes-big');
+      return { bigBird: lv.big[0] };
+    });
+    const bird = page.locator(`#scene .homebird[data-bird="${data.bigBird}"]`).first();
+    await bird.click();
+    // кладём большую птицу в маленький домик
+    await page.locator('#scene .homecard').nth(1).click();
+    await expect(page.locator('#status')).toContainText('большая птица');
+    expect(await page.locator(`#scene .homebird[data-bird="${data.bigBird}"]`).count(), 'птица на месте').toBeGreaterThan(0);
+
+    await bird.click();
+    await page.locator('#scene .homecard').nth(0).click();
+    await expect(page.locator('#status')).toContainText('Молодец');
+  });
+});
+
+test.describe('Полный экран', () => {
+  test('кнопка есть, если браузер умеет, и помечена как нажатая', async ({ page }) => {
+    await openApp(page);
+    const supports = await page.evaluate(() => {
+      const el = document.documentElement;
+      return !!(el.requestFullscreen || el.webkitRequestFullscreen);
+    });
+    const button = page.locator('#start-full');
+    if (!supports) {
+      await expect(button).toBeHidden();
+      return;
+    }
+    await expect(button).toBeVisible();
+    await button.click();
+    await page.waitForTimeout(300);
+    const state = await page.evaluate(() => {
+      const el = document.documentElement;
+      return !!(document.fullscreenElement || document.webkitFullscreenElement);
+    });
+    if (state) await expect(button).toHaveAttribute('aria-pressed', 'true');
   });
 });

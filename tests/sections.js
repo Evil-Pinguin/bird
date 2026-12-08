@@ -8,4 +8,6 @@ module.exports = {
   body: ['body-beak', 'body-tail', 'body-wing'],
   row: ['row-basic', 'row-trio'],
   vanish: ['vanish-1', 'vanish-2'],
+  catch: ['catch-1', 'catch-2'],
+  homes: ['homes-big', 'homes-small'],
 };

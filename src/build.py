@@ -117,6 +117,9 @@ def main() -> int:
 
     audio = collect(ASSETS / "audio", AUDIO_EXT)
     images = collect(ASSETS / "images", IMAGE_EXT)
+    # вырезанные на прозрачном фоне птицы — для летящих заданий
+    for name, data in collect(ASSETS / "images-cut", IMAGE_EXT).items():
+        images[f"{name}-cut"] = data
     shadows = collect(ASSETS / "shadows", {".webp"})
 
     fonts = "\n".join(

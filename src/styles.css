@@ -263,7 +263,8 @@ button {
 .sections {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  grid-template-rows: repeat(2, minmax(0, 1fr));
+  /* число разделов может меняться: ряды создаются сами */
+  grid-auto-rows: minmax(0, 1fr);
   gap: var(--gap);
   min-height: 0;
   min-width: 0;
@@ -305,12 +306,13 @@ button {
 }
 
 .section__arrow {
+  /* в вертикальной карточке стрелка не нужна: название и так крупное */
+  display: none;
   margin-top: auto;
   width: clamp(20px, 3.4vmin, 32px);
   height: clamp(20px, 3.4vmin, 32px);
   border-radius: 50%;
   background: var(--blue-s);
-  display: grid;
   place-items: center;
   flex: none;
 }
@@ -318,6 +320,13 @@ button {
 .section__arrow svg { width: 52%; height: 52%; }
 
 /* ---------- Старт: низ ---------- */
+
+.starttop__btns {
+  display: flex;
+  align-items: center;
+  gap: clamp(5px, 1vmin, 12px);
+  margin-left: auto;
+}
 
 .startfoot {
   display: flex;
@@ -1416,7 +1425,7 @@ body.no-labels .lbl { display: none; }
 /* ---------- Адаптив ---------- */
 
 #screen-start {
-  grid-template-rows: auto minmax(0, 0.92fr) minmax(0, 1.5fr) auto auto;
+  grid-template-rows: auto minmax(0, 0.7fr) minmax(0, 1.75fr) auto auto;
 }
 
 @media (max-aspect-ratio: 4 / 5) {
@@ -1443,7 +1452,7 @@ body.no-labels .lbl { display: none; }
     padding: clamp(5px, 1vmin, 10px);
   }
 
-  .section__arrow { margin: 0 0 0 auto; }
+  .section__arrow { display: grid; margin: 0 0 0 auto; }
 
   .section__text { min-width: 0; }
 
@@ -2057,3 +2066,273 @@ body.no-labels .lbl { display: none; }
 .vanishopts .piccard .pic { min-height: 0; }
 
 .vanishopts.is-hidden { opacity: 0; pointer-events: none; }
+
+/* ---------- Планшет: адресная строка съедает высоту ---------- */
+/* Ландшафт с небольшой высотой (1024×652 и похожие) — экономим на панелях,
+   чтобы картинки были крупными. */
+@media (min-aspect-ratio: 4 / 5) and (max-height: 760px) {
+  :root {
+    --gap: clamp(5px, 0.9vmin, 10px);
+    --pad: clamp(6px, 1vmin, 12px);
+    --card-b: 2px;
+    --card-bb: 5px;
+  }
+
+  .topbar .iconbtn {
+    width: clamp(30px, 4.6vmin, 40px);
+    height: clamp(30px, 4.6vmin, 40px);
+  }
+
+  .qbar__play {
+    width: clamp(30px, 4.8vmin, 42px);
+    height: clamp(30px, 4.8vmin, 42px);
+    border-width: 2px;
+    border-bottom-width: 5px;
+  }
+
+  .qtext { font-size: clamp(12px, 2vmin, 20px); }
+
+  /* ПЕКС мельче и в одну строку, без пустого места */
+  .pex__step {
+    width: clamp(58px, 9.5vmin, 110px);
+    padding: clamp(3px, 0.6vmin, 8px) clamp(3px, 0.6vmin, 8px);
+    border-width: 2px;
+    border-bottom-width: 4px;
+    gap: 2px;
+  }
+
+  .pex__step .pex__art {
+    width: clamp(22px, 3.6vmin, 44px);
+    height: clamp(22px, 3.6vmin, 44px);
+  }
+  .pex__cap { font-size: clamp(9px, 1.45vmin, 13px); }
+
+  .footbar .skipbtn,
+  .footbar .nextbtn {
+    min-height: clamp(32px, 5vmin, 44px);
+    font-size: clamp(11px, 1.7vmin, 16px);
+  }
+
+  .status { font-size: clamp(10px, 1.5vmin, 14px); }
+
+  .piccard .lbl { font-size: clamp(9px, 1.35vmin, 13px); }
+}
+
+/* ---------- Два домика: большие и маленькие ---------- */
+.homescene {
+  grid-template-rows: minmax(0, 1.35fr) minmax(0, 1fr);
+}
+
+.homefly {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  align-content: center;
+  gap: clamp(6px, 1.6vmin, 22px);
+  min-height: 0;
+  padding: clamp(4px, 1vmin, 12px);
+  border-radius: var(--r);
+  background: #fbfbfc;
+  border: 3px solid var(--line);
+}
+
+.homebird {
+  flex: 0 1 auto;
+  width: clamp(64px, 15vmin, 168px);
+  height: clamp(64px, 15vmin, 168px);
+  min-width: 0;
+  min-height: 0;
+  padding: clamp(3px, 0.8vmin, 8px);
+  background: var(--card);
+  border: 3px solid var(--line);
+  border-bottom-width: 7px;
+  border-radius: 20px;
+  box-shadow: 0 8px 20px rgba(35, 41, 56, 0.06);
+  display: grid;
+  place-items: center;
+  transition: transform 0.12s ease, border-color 0.18s ease, opacity 0.25s ease;
+}
+
+.homebird__pic { display: grid; place-items: center; width: 100%; height: 100%; }
+.homebird__pic img { width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+
+.homebird.is-picked {
+  border-color: var(--blue);
+  box-shadow: 0 0 0 6px rgba(47, 107, 219, 0.16);
+  transform: translateY(-4px) scale(1.04);
+}
+
+.homebird.is-placed {
+  opacity: 0.22;
+  pointer-events: none;
+}
+
+.homerow {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--gap);
+  min-height: 0;
+}
+
+.homecard {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(4px, 1vmin, 10px);
+  padding: clamp(8px, 1.6vmin, 18px) clamp(6px, 1.2vmin, 14px) clamp(6px, 1vmin, 12px);
+  background: #fffdf8;
+  border: 3px solid #e6d8bd;
+  border-bottom-width: 8px;
+  border-radius: var(--r);
+  color: #6b5330;
+  transition: transform 0.12s ease, border-color 0.18s ease;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.homecard__roof {
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: clamp(16px, 3.4vmin, 34px);
+  background: linear-gradient(#e8c989, #dcbb75);
+  border-bottom: 3px solid #cdad66;
+}
+
+.homecard__name {
+  position: relative;
+  margin-top: clamp(10px, 2.4vmin, 26px);
+  font-size: clamp(13px, 2.2vmin, 24px);
+  font-weight: 900;
+  line-height: 1;
+}
+
+.homecard__slot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(2px, 0.6vmin, 8px);
+  flex-wrap: wrap;
+  min-height: 40%;
+  width: 100%;
+  padding: clamp(2px, 0.6vmin, 8px);
+  border-radius: 16px;
+  border: 3px dashed #e6d8bd;
+  background: #fffaf0;
+}
+
+.homeslot__bird {
+  width: clamp(34px, 8vmin, 84px);
+  height: clamp(34px, 8vmin, 84px);
+  display: grid;
+  place-items: center;
+  animation: revealpop 0.35s ease;
+}
+
+.homeslot__bird img { width: 100%; height: 100%; object-fit: contain; }
+
+.homecard.is-filled { border-color: #d9c39a; }
+.homecard.soft-wrong { border-color: #e8c9c9; background: #fff5f5; }
+
+/* ---------- Поймай птичку ---------- */
+.catchscene {
+  position: relative;
+  min-height: 0;
+  padding: 0;
+}
+
+.catchsky {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: var(--r);
+  border: 3px solid #e6eefc;
+  background: linear-gradient(#f7fbff 0%, #eef5ff 55%, #f8fbff 100%);
+}
+
+.catchfish {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.flybird,
+.snowflake {
+  position: absolute;
+  left: 0;
+  top: 0;
+  will-change: transform;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.flybird {
+  cursor: pointer;
+  z-index: 2;
+  touch-action: manipulation;
+}
+
+.flybird__pic {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 6px 10px rgba(35, 41, 56, 0.16));
+  animation: flybob 2.4s ease-in-out infinite;
+}
+
+.flybird__pic img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+@keyframes flybob {
+  0%, 100% { transform: translateY(-3px) rotate(-2deg); }
+  50% { transform: translateY(3px) rotate(2deg); }
+}
+
+.flybird.is-gone {
+  pointer-events: none;
+  animation: flyaway 1.5s ease forwards;
+}
+
+@keyframes flyaway {
+  0% { opacity: 1; }
+  30% { opacity: 0.6; }
+  100% { opacity: 0; transform-origin: center; }
+}
+
+.flybird.is-gone .flybird__pic {
+  animation: flyaway 1.5s ease forwards;
+}
+
+@keyframes flyaway {
+  from { opacity: 1; scale: 1; }
+  to { opacity: 0; scale: 0.4; }
+}
+
+.snowflake {
+  z-index: 1;
+  /* снежинки всегда белые и с тенью, чтобы были видны на светлом небе */
+  filter: drop-shadow(0 3px 6px rgba(90, 140, 210, 0.22));
+  opacity: 0.95;
+  transition: opacity 0.5s ease, scale 0.5s ease;
+  /* слой-рыбка прозрачен для кликов, но снежинку ребёнок должен поймать */
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.snowflake svg { display: block; width: 100%; height: 100%; }
+
+.snowflake.is-melted {
+  opacity: 0;
+  scale: 0.4;
+  pointer-events: none;
+}
