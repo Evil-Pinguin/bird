@@ -7,15 +7,15 @@ test.describe('Стартовый экран', () => {
     await openApp(page);
     await expect(page.locator('#screen-start h1')).toHaveText('Зимующие птицы');
     await expect(page.locator('#showcase .piccard')).toHaveCount(10);
-    await expect(page.locator('#sections .section')).toHaveCount(5);
-    await expect(page.locator('#start-all')).toContainText('ВСЕ 13 УРОВНЕЙ ПО ПОРЯДКУ');
+    await expect(page.locator('#sections .section')).toHaveCount(8);
+    await expect(page.locator('#start-all')).toContainText('ВСЕ 20 УРОВНЕЙ ПО ПОРЯДКУ');
   });
 
   test('кнопка «Все уровни» запускает уровни по порядку', async ({ page }) => {
     await openApp(page);
     await page.click('#start-all');
     await expect(page.locator('#screen-level')).toHaveClass(/is-active/);
-    await expect(page.locator('#progress-text')).toHaveText('1 / 13');
+    await expect(page.locator('#progress-text')).toHaveText('1 / 20');
     expect(await page.getAttribute('#scene', 'data-level')).toBe('same');
   });
 
@@ -179,7 +179,7 @@ test.describe('Нет прокрутки', () => {
         expect(sizesNow.bsh, `${label}: прокрутка body`).toBeLessThanOrEqual(sizesNow.ch);
       };
       await check('старт');
-      for (let i = 0; i < 13; i++) {
+      for (let i = 0; i < 20; i++) {
         await page.evaluate((n) => window.__APP__.openLevel(n), i);
         await page.waitForTimeout(60);
         await check(`уровень ${i + 1}`);
@@ -277,11 +277,22 @@ test.describe('Вопросы уровней', () => {
       window.__APP__.levels.map((lv) => ({ id: lv.id, q: lv.q }))
     );
 
-    // четыре задания счёта делят один вопрос, остальные ключи не повторяются
-    const shared = rows.filter((r) => r.q === 'q-clapcount').map((r) => r.id);
-    expect(shared).toEqual(['count-2', 'count-3', 'count-4', 'count-5']);
+    // один вопрос делят задания одного вида: счёт и «кто исчез»
+    const groupOf = (q) => (q === 'q-clapcount' ? 'count' : q === 'q-vanish' ? 'vanish' : q);
+    const seen = new Map();
+    rows.forEach((r) => {
+      const g = groupOf(r.q);
+      if (!seen.has(g)) seen.set(g, []);
+      seen.get(g).push(r.id);
+    });
 
-    const others = rows.filter((r) => r.q !== 'q-clapcount').map((r) => r.q);
+    expect(seen.get('count')).toEqual(['count-2', 'count-3', 'count-4', 'count-5']);
+    expect(seen.get('vanish')).toEqual(['vanish-1', 'vanish-2']);
+
+    // остальные задания не переиспользуют чужой вопрос
+    const others = rows
+      .filter((r) => groupOf(r.q) === r.q)
+      .map((r) => r.q);
     expect(new Set(others).size, 'у разных заданий разные ключи вопросов').toBe(others.length);
 
     // «Кто долбит дерево?» не должен читать вопрос про жёлтую грудку

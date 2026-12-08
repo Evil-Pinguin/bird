@@ -394,6 +394,12 @@
     'q-big': 'Кто больше всех? Нажми на большую птицу.',
     'q-peck': 'Кто долбит дерево? Нажми на птицу.',
     'q-verb': 'Что делает ворона? Выбери слово.',
+    'q-beak': 'Где клюв? Нажми на клюв.',
+    'q-tail': 'Где хвост? Нажми на хвост.',
+    'q-wing': 'Где крыло? Нажми на крыло.',
+    'q-row': 'Продолжи ряд. Какая птица следующая?',
+    'q-row-trio': 'Продолжи ряд из трёх птиц. Какая птица следующая?',
+    'q-vanish': 'Посмотри на птичек. Потом одна исчезнет. Кто исчез?',
     'q-feed-sun': 'Покорми синицу. Дай ей семечко.',
     'q-feed-berry': 'Покорми снегиря. Дай ему ягодку.',
     'q-count': 'Посчитай птичек и хлопни столько же раз.',
@@ -501,6 +507,9 @@
   }
 
   function statusFor(lv) {
+    if (lv.type === 'parts') return 'Найди часть птицы и нажми на неё.';
+    if (lv.type === 'pattern') return 'Посмотри на ряд и выбери, кто будет следующим.';
+    if (lv.type === 'vanish') return 'Посмотри на птичек и запомни их.';
     if (lv.type === 'reveal') return 'Нажимай на птичек и открывай их.';
     if (lv.type === 'find') return 'Посмотри на картинки и нажми на нужную.';
     if (lv.type === 'words') return 'Выбери слово.';
@@ -591,7 +600,7 @@
   function success(card, lv) {
     if (state.solved) return;
     state.solved = true;
-    card.classList.add('is-checked', 'is-done');
+    if (card.classList.contains('card')) card.classList.add('is-checked', 'is-done');
     $$('.card[data-answer]', $('#scene')).forEach((el) => {
       if (el !== card) el.classList.add('is-done');
     });
@@ -699,6 +708,186 @@
     });
   }
   RENDERERS['reveal'] = renderReveal;
+
+  /* ---------- parts: покажи часть птицы (клюв, хвост, крыло) ---------- */
+  const PART_LABELS = { beak: 'Клюв', tail: 'Хвост', wing: 'Крыло' };
+
+  function renderParts(root, lv) {
+    const bird = birds[lv.bird];
+    const points = (C.PART_POINTS && C.PART_POINTS[lv.bird] && C.PART_POINTS[lv.bird][lv.part]) || [];
+    // Три одинаковые крупные точки: ребёнок выбирает ту, где находится часть.
+    const marks = points.map(([x, y], i) => `
+      <button type="button" class="partdot" data-part="${lv.part}" data-i="${i}" data-answer="${i === 0 ? '1' : '0'}"
+              data-x="${x}" data-y="${y}" style="left:${x}%; top:${y}%" aria-label="Место ${i + 1}"></button>`).join('');
+    root.innerHTML = `<div class="scenein partscene">
+      <div class="partcard">
+        <span class="partpic">${imgFor(bird.img)}</span>
+        ${marks}
+        <span class="partlabel" hidden>${esc(PART_LABELS[lv.part] || '')}</span>
+      </div>
+    </div>`;
+    setStatus('Найди часть птицы и нажми на неё.', '');
+
+    // Точки считаем от реального положения нарисованной птицы на экране:
+    // картинка не растягивается, её рамка и есть птица.
+    const placeDots = () => {
+      const card = root.querySelector('.partcard');
+      const img = root.querySelector('.partpic img');
+      if (!card || !img) return;
+      const cb = card.getBoundingClientRect();
+      const ib = img.getBoundingClientRect();
+      if (!ib.width || !ib.height) return;
+      $$('.partdot', root).forEach((dot) => {
+        const px = parseFloat(dot.dataset.x);
+        const py = parseFloat(dot.dataset.y);
+        if (!Number.isFinite(px) || !Number.isFinite(py)) return;
+        dot.style.left = `${ib.left - cb.left + (ib.width * px) / 100}px`;
+        dot.style.top = `${ib.top - cb.top + (ib.height * py) / 100}px`;
+      });
+    };
+    placeDots();
+    // картинка могла ещё не загрузиться — пересчитываем, когда появится размер
+    const imgEl = root.querySelector('.partpic img');
+    if (imgEl) {
+      if (!imgEl.complete) imgEl.addEventListener('load', placeDots, { once: true });
+      if (imgEl.decode) imgEl.decode().then(placeDots).catch(() => {});
+    }
+    setTimeout(placeDots, 120);
+    if (typeof ResizeObserver !== 'undefined') {
+      const ro = new ResizeObserver(placeDots);
+      ro.observe(root.querySelector('.partcard'));
+      setTimeout(() => ro.disconnect(), 8000);
+    }
+    window.addEventListener('resize', placeDots, { passive: true });
+    if (root.querySelector('.partpic img') && !root.querySelector('.partpic img').complete) {
+      root.querySelector('.partpic img').addEventListener('load', placeDots, { once: true });
+    }
+
+    root.addEventListener('click', (e) => {
+      const dot = e.target.closest('.partdot');
+      if (!dot) return;
+      sfx.tap();
+      if (state.solved) {
+        if (dot.dataset.answer === '1') say(`part-${lv.part}`, { text: PART_LABELS[lv.part] });
+        return;
+      }
+      staticPex(2);
+      if (dot.dataset.answer !== '1') {
+        // мягко: подсветили не то место — показываем правильное, но разрешаем ещё раз
+        gentleMiss(dot, lv);
+        dot.classList.add('is-miss');
+        const right = root.querySelector('.partdot[data-answer="1"]');
+        if (right) {
+          right.classList.add('hint-pulse');
+          setTimeout(() => right.classList.remove('hint-pulse'), 1800);
+        }
+        return;
+      }
+      // попал: остальные точки убираем, к найденной части приписываем слово
+      dot.classList.add('is-hit');
+      $$('.partdot', root).forEach((el) => { if (el !== dot) el.classList.add('is-faded'); });
+      const tag = root.querySelector('.partlabel');
+      if (tag) {
+        tag.hidden = false;
+        tag.style.left = dot.style.left;
+        tag.style.top = dot.style.top;
+      }
+      setStatus(`Это ${PART_LABELS[lv.part].toLowerCase()} птицы. Молодец!`, 'good');
+      say(`bird-${lv.bird}`, { text: birdName(lv.bird) });
+      setTimeout(() => say(`part-${lv.part}`, { text: PART_LABELS[lv.part] }), 900);
+      success(dot, lv);
+    });
+  }
+  RENDERERS['parts'] = renderParts;
+
+  /* ---------- pattern: продолжи ряд ---------- */
+  function renderPattern(root, lv) {
+    const seq = lv.sequence.map((id) => `
+      <span class="rowbird" aria-label="${esc(birdName(id))}">${imgFor(birds[id].img)}</span>`).join('');
+    const cards = lv.options.map((id) => birdCard(id, { correct: id === lv.answer })).join('');
+    root.innerHTML = `<div class="scenein rowstack">
+      <div class="patternrow" aria-label="Ряд птиц">
+        ${seq}
+        <span class="rowbird is-unknown" aria-label="Какая птица следующая?">?</span>
+      </div>
+      <div class="grid-pics cols-3 rowopts">${cards}</div>
+    </div>`;
+    setStatus('Посмотри на ряд и выбери, кто будет следующим.', '');
+    bindCards(root, lv, (card) => {
+      if (card.dataset.bird === lv.answer) success(card, lv);
+      else gentleMiss(card, lv);
+    });
+  }
+  RENDERERS['pattern'] = renderPattern;
+
+  /* ---------- vanish: кто исчез ---------- */
+  /**
+   * Сначала птицы сидят в ряд и их можно рассмотреть.
+   * Через несколько секунд одна «улетает»: её место пустеет.
+   * Внизу появляются три птицы — ребёнок нажимает ту, которой не стало.
+   */
+  function renderVanish(root, lv) {
+    const slots = lv.birds.map((id) => {
+      const b = birds[id];
+      return `<span class="vslot" data-slot="${id}" aria-label="${esc(b.name)}">
+        <span class="vslot__pic">${imgFor(b.img)}</span>
+        <span class="vslot__name">${esc(b.name)}</span>
+      </span>`;
+    }).join('');
+    const opts = lv.birds.map((id) => birdCard(id, {
+      correct: id === lv.answer, cls: 'vanswer',
+    })).join('');
+    root.innerHTML = `<div class="scenein vanishstack">
+      <div class="vanishrow" aria-label="Птицы на ветке">${slots}</div>
+      <div class="vanishopts is-hidden" aria-label="Кто исчез?">${opts}</div>
+    </div>`;
+
+    let hidden = false;
+    let timer = 0;
+    const hideNow = () => {
+      if (hidden) return;
+      hidden = true;
+      clearTimeout(timer);
+      const slot = root.querySelector(`.vslot[data-slot="${lv.answer}"]`);
+      if (slot) {
+        slot.classList.add('is-gone');
+        slot.innerHTML = `<span class="vslot__empty" aria-hidden="true">?</span>`;
+      }
+      root.querySelector('.vanishopts').classList.remove('is-hidden');
+      setStatus('Кто исчез? Нажми на птицу, которой не стало.', '');
+      sfx.soft();
+    };
+    root.addEventListener('vanish-now', hideNow);
+    timer = setTimeout(hideNow, lv.peek || 3600);
+
+    root.addEventListener('click', (e) => {
+      const card = e.target.closest('.vanswer');
+      if (!card) return;
+      if (!hidden || state.solved) {
+        if (card.dataset.bird) say(`bird-${card.dataset.bird}`, { text: birdName(card.dataset.bird) });
+        sfx.tap();
+        return;
+      }
+      sfx.tap();
+      staticPex(2);
+      const id = card.dataset.bird;
+      if (id === lv.answer) {
+        // возвращаем пропажу на место — так ребёнок видит, кого не хватало
+        const slot = root.querySelector(`.vslot[data-slot="${id}"]`);
+        if (slot) {
+          slot.classList.remove('is-gone');
+          slot.innerHTML = `<span class="vslot__pic">${imgFor(birds[id].img)}</span><span class="vslot__name">${esc(birdName(id))}</span>`;
+          slot.classList.add('is-back');
+        }
+        success(card, lv);
+      } else {
+        say(`bird-${id}`, { text: birdName(id) });
+        gentleMiss(card, lv);
+      }
+    });
+  }
+  RENDERERS['vanish'] = renderVanish;
+
 
   /* ---------- clap-count: хлопни столько же раз, сколько птиц ---------- */
   function renderClapCount(root, lv) {
@@ -962,6 +1151,23 @@
     if (lv.type === 'clapcount') {
       // «посчитай и хлопни»: все ладошки
       $$('.clapdot:not(.is-checked)', root).forEach((c) => c.click());
+      return true;
+    }
+    if (lv.type === 'pattern') {
+      const card = root.querySelector('.piccard[data-answer="1"]');
+      if (card) card.click();
+      return true;
+    }
+    if (lv.type === 'parts') {
+      const dot = root.querySelector('.partdot[data-answer="1"]');
+      if (dot) dot.click();
+      return true;
+    }
+    if (lv.type === 'vanish') {
+      // ускоряем «исчезновение», если ещё рано, и нажимаем нужную птицу
+      if (!root.querySelector('.vslot.is-gone')) root.dispatchEvent(new Event('vanish-now'));
+      const opt = root.querySelector('.vanswer[data-answer="1"]');
+      if (opt) opt.click();
       return true;
     }
     const answer = root.querySelector('[data-answer="1"]');

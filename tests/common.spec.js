@@ -15,7 +15,7 @@ function withAttr(selector, attr) {
     .join(', ');
 }
 
-function defineSection({ name, prefix, levels, cardSelector, mismatchLevel, noWrongAnswer, noWrongCount }) {
+function defineSection({ name, prefix, levels, cardSelector, mismatchLevel, noWrongAnswer, noWrongCount, waitForReveal }) {
   test.describe(`Раздел: ${name}`, () => {
     test.beforeEach(async ({ page }) => {
       await openApp(page);
@@ -30,6 +30,13 @@ function defineSection({ name, prefix, levels, cardSelector, mismatchLevel, noWr
         expect(index, `уровень ${levelId} есть в данных`).toBeGreaterThanOrEqual(0);
 
         await gotoLevel(page, index);
+        if (waitForReveal) {
+          await page.waitForFunction(
+            () => !!document.querySelector('#scene .vslot.is-gone'),
+            undefined,
+            { timeout: 8000 }
+          );
+        }
         const shown = await page.getAttribute('#scene', 'data-level');
         expect(shown, `открылся ${levelId}`).toBe(levelId);
 
@@ -46,6 +53,13 @@ function defineSection({ name, prefix, levels, cardSelector, mismatchLevel, noWr
           levelId
         );
         await gotoLevel(page, index);
+        if (waitForReveal) {
+          await page.waitForFunction(
+            () => !!document.querySelector('#scene .vslot.is-gone'),
+            undefined,
+            { timeout: 8000 }
+          );
+        }
         const cards = page.locator(cardSelector);
         const count = await cards.count();
         if (noWrongCount) continue;
@@ -152,6 +166,30 @@ defineSection({
   cardSelector: '#scene .clapdot',
   noWrongAnswer: true,
   noWrongCount: true,
+});
+
+defineSection({
+  name: 'Части птицы',
+  prefix: 'body',
+  levels: ['body-beak', 'body-tail', 'body-wing'],
+  cardSelector: '#scene .partdot',
+  noWrongCount: true,
+});
+
+defineSection({
+  name: 'Продолжи ряд',
+  prefix: 'row',
+  levels: ['row-basic', 'row-trio'],
+  cardSelector: '#scene .rowopts .piccard',
+});
+
+defineSection({
+  name: 'Кто исчез?',
+  prefix: 'vanish',
+  levels: ['vanish-1', 'vanish-2'],
+  cardSelector: '#scene .vanswer',
+  waitForReveal: true,
+  noWrongAnswer: true,
 });
 
 

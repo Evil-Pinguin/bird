@@ -193,6 +193,9 @@ const SECTIONS = [
   { id: 'words', title: 'Слова-признаки', icon: 'book', pex: ['look', 'tap', 'say'], levels: ['colors', 'bigsmall'] },
   { id: 'food', title: 'Покорми птичку', icon: 'feed', pex: ['look', 'choose', 'feed'], levels: ['feed-seeds', 'feed-berries'] },
   { id: 'count', title: 'Посчитай и хлопни', icon: 'count', pex: ['look', 'count', 'tap'], levels: ['count-2', 'count-3', 'count-4', 'count-5'] },
+  { id: 'body', title: 'Части птицы', icon: 'parts', pex: ['look', 'find', 'tap'], levels: ['body-beak', 'body-tail', 'body-wing'] },
+  { id: 'row', title: 'Продолжи ряд', icon: 'pattern', pex: ['look', 'think', 'tap'], levels: ['row-basic', 'row-trio'] },
+  { id: 'vanish', title: 'Кто исчез?', icon: 'vanish', pex: ['look', 'think', 'find'], levels: ['vanish-1', 'vanish-2'] },
 ];
 
 /*
@@ -364,7 +367,94 @@ const LEVELS = [
     count: 5,
   },
 
-  /* ---------- 6. В конце: что делает ворона ---------- */
+  /* ---------- 6. Части птицы ---------- */
+  {
+    id: 'body-beak',
+    section: 'body',
+    type: 'parts',
+    q: 'q-beak',
+    say: 'Где клюв? Нажми на клюв.',
+    pex: ['look', 'find', 'tap'],
+    title: 'Где клюв?',
+    bird: 'tit',
+    part: 'beak',
+  },
+  {
+    id: 'body-tail',
+    section: 'body',
+    type: 'parts',
+    q: 'q-tail',
+    say: 'Где хвост? Нажми на хвост.',
+    pex: ['look', 'find', 'tap'],
+    title: 'Где хвост?',
+    bird: 'bullfinch',
+    part: 'tail',
+  },
+  {
+    id: 'body-wing',
+    section: 'body',
+    type: 'parts',
+    q: 'q-wing',
+    say: 'Где крыло? Нажми на крыло.',
+    pex: ['look', 'find', 'tap'],
+    title: 'Где крыло?',
+    bird: 'crow',
+    part: 'wing',
+  },
+
+  /* ---------- 7. Продолжи ряд ---------- */
+  {
+    id: 'row-basic',
+    section: 'row',
+    type: 'pattern',
+    q: 'q-row',
+    say: 'Продолжи ряд. Какая птица следующая?',
+    pex: ['look', 'think', 'tap'],
+    title: 'Продолжи ряд',
+    sequence: ['bullfinch', 'tit', 'bullfinch', 'tit', 'bullfinch'],
+    options: ['bullfinch', 'tit', 'crow'],
+    answer: 'tit',
+  },
+  {
+    id: 'row-trio',
+    section: 'row',
+    type: 'pattern',
+    q: 'q-row-trio',
+    say: 'Продолжи ряд. Какая птица следующая?',
+    pex: ['look', 'think', 'tap'],
+    title: 'Продолжи ряд',
+    sequence: ['crow', 'dove', 'tit', 'crow', 'dove'],
+    options: ['crow', 'dove', 'tit'],
+    answer: 'tit',
+  },
+
+  /* ---------- 8. Кто исчез ---------- */
+  {
+    id: 'vanish-1',
+    section: 'vanish',
+    type: 'vanish',
+    q: 'q-vanish',
+    say: 'Посмотри на птичек. Потом одна исчезнет. Кто исчез?',
+    pex: ['look', 'think', 'find'],
+    title: 'Кто исчез?',
+    birds: ['tit', 'bullfinch', 'crow'],
+    hide: 'bullfinch',
+    answer: 'bullfinch',
+  },
+  {
+    id: 'vanish-2',
+    section: 'vanish',
+    type: 'vanish',
+    q: 'q-vanish',
+    say: 'Посмотри на птичек. Потом одна исчезнет. Кто исчез?',
+    pex: ['look', 'think', 'find'],
+    title: 'Кто исчез?',
+    birds: ['sparrow', 'dove', 'tit'],
+    hide: 'dove',
+    answer: 'dove',
+  },
+
+  /* ---------- 9. В самом конце: что делает ворона ---------- */
   {
     id: 'caws-word',
     section: 'voice',
@@ -379,6 +469,23 @@ const LEVELS = [
   },
 
 ];
+
+/**
+ * Где на картинке клюв, хвост и крыло (в процентах от размера картинки 1408×768).
+ * Первая точка в списке — правильная, две другие ставятся для выбора.
+ */
+const PART_POINTS = {
+  tit: {
+    beak: [[78, 24], [20, 72], [46, 55]],
+    tail: [[24, 72], [78, 24], [58, 40]],
+  },
+  bullfinch: {
+    tail: [[26, 74], [70, 20], [44, 42]],
+  },
+  crow: {
+    wing: [[52, 40], [17, 13], [87, 80]],
+  },
+};
 
 const PEX_LABELS = {
   look: 'Смотри',
@@ -440,5 +547,5 @@ function labelOfWord(wordId) {
 }
 
 window.__CONTENT__ = Object.assign(window.__CONTENT__ || {}, window.__ART__ || {}, {
-  BIRDS, FOODS, WORDS, SECTIONS, LEVELS, SHOWCASE_IDS, PEX_LABELS, PEX_SAY, levelsOf,
+  BIRDS, FOODS, WORDS, SECTIONS, LEVELS, SHOWCASE_IDS, PEX_LABELS, PEX_SAY, PART_POINTS, levelsOf,
 });

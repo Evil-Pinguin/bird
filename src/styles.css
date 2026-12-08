@@ -1785,3 +1785,275 @@ body.no-labels .lbl { display: none; }
 }
 
 .clapcount .clapdots { flex: none; }
+
+/* ---------- Части птицы: найди клюв, хвост или крыло ---------- */
+.partscene {
+  display: grid;
+  place-items: center;
+  min-height: 0;
+}
+
+.partcard {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-height: 100%;
+  aspect-ratio: 1408 / 768;
+  background: var(--card);
+  border: 3px solid var(--line);
+  border-bottom-width: 10px;
+  border-radius: var(--r);
+  box-shadow: 0 14px 30px rgba(35, 41, 56, 0.07);
+  overflow: hidden;
+}
+
+.partcard .partpic {
+  position: absolute;
+  inset: 0;
+  /* флекс, а не грид: процентная высота картинки считается от карточки,
+     иначе строка грида растягивается по картинке и птица обрезается */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.partcard .partpic img {
+  /* Рамка картинки = нарисованная птица (без object-fit и без полей),
+     поэтому точки по процентам попадают точно на клюв, хвост и крыло. */
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 100%;
+  display: block;
+}
+
+/* точки-мишени: прозрачные кольца, чтобы птица была видна под ними */
+.partdot {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: clamp(46px, 10.5vmin, 86px);
+  height: clamp(46px, 10.5vmin, 86px);
+  margin: 0;
+  padding: 0;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  border: 4px dashed #b9cdf2;
+  background: rgba(255, 255, 255, 0.16);
+  transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease;
+}
+
+.partdot:hover {
+  border-color: var(--blue);
+  background: rgba(255, 255, 255, 0.42);
+}
+
+.partdot:active { transform: translate(-50%, -50%) scale(0.94); }
+
+.partdot::after {
+  content: '';
+  position: absolute;
+  inset: 34%;
+  border-radius: 50%;
+  background: var(--blue);
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+.partdot:hover::after { opacity: 0.35; }
+
+.partdot:hover { border-color: var(--blue); }
+.partdot:active { transform: translate(-50%, -50%) scale(0.94); }
+
+.partdot.is-miss {
+  border-color: #e8c9c9;
+  background: rgba(255, 245, 245, 0.8);
+  animation: partshake 0.4s ease;
+}
+
+@keyframes partshake {
+  0%, 100% { transform: translate(-50%, -50%) rotate(0); }
+  30% { transform: translate(-50%, -50%) rotate(-5deg); }
+  70% { transform: translate(-50%, -50%) rotate(5deg); }
+}
+
+.partdot.is-hit {
+  border-style: solid;
+  border-color: #7fbf9f;
+  background: rgba(234, 245, 239, 0.55);
+  box-shadow: 0 0 0 8px rgba(127, 191, 159, 0.18);
+}
+
+.partdot.is-hit::after { background: var(--green); opacity: 1; }
+
+.partdot.is-faded { opacity: 0.18; pointer-events: none; }
+
+.partlabel {
+  position: absolute;
+  transform: translate(-50%, -170%);
+  padding: 6px 16px;
+  border-radius: 999px;
+  background: #ffffff;
+  border: 3px solid #a9d6c0;
+  color: #1f6b48;
+  font-weight: 900;
+  font-size: clamp(14px, 2.4vmin, 26px);
+  white-space: nowrap;
+  box-shadow: 0 8px 18px rgba(35, 41, 56, 0.1);
+  pointer-events: none;
+}
+
+/* ---------- Продолжи ряд ---------- */
+.rowstack {
+  display: grid;
+  grid-template-rows: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  gap: var(--gap);
+  min-height: 0;
+}
+
+.patternrow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  align-content: center;
+  gap: clamp(4px, 1.2vmin, 16px);
+  min-height: 0;
+  padding: clamp(6px, 1.5vmin, 18px);
+  border-radius: var(--r);
+  background: #fbfbfc;
+  border: 3px solid var(--line);
+}
+
+.rowbird {
+  flex: 0 1 auto;
+  display: grid;
+  place-items: center;
+  width: clamp(48px, 12vmin, 150px);
+  height: clamp(48px, 12vmin, 150px);
+  background: var(--card);
+  border: 3px solid var(--line);
+  border-bottom-width: 6px;
+  border-radius: 18px;
+  overflow: hidden;
+}
+
+.rowbird img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  padding: clamp(2px, 0.6vmin, 6px);
+}
+
+.rowbird.is-unknown {
+  background: #f4f7ff;
+  border-style: dashed;
+  border-color: #c9d8f6;
+  color: var(--blue);
+  font-size: clamp(26px, 7vmin, 64px);
+  font-weight: 900;
+}
+
+.rowstack .rowopts { align-content: stretch; }
+
+/* ---------- Кто исчез ---------- */
+.vanishstack {
+  display: grid;
+  /* ряд птиц — по своему размеру, варианты занимают остальное */
+  grid-template-rows: auto minmax(0, 1fr);
+  align-content: center;
+  gap: var(--gap);
+  min-height: 0;
+}
+
+.vanishrow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(5px, 1.4vmin, 22px);
+  padding: clamp(6px, 1.4vmin, 16px);
+  border-radius: var(--r);
+  background: #fbfbfc;
+  border: 3px solid var(--line);
+  min-height: 0;
+}
+
+.vslot {
+  flex: 0 1 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  /* квадрат, который гарантированно влезает втроём по ширине */
+  width: min(100%, 28vmin);
+  height: auto;
+  aspect-ratio: 1;
+  min-width: 0;
+  min-height: 0;
+  padding: clamp(4px, 1vmin, 10px);
+  border-radius: 18px;
+  background: var(--card);
+  border: 3px solid var(--line);
+  border-bottom-width: 6px;
+  transition: opacity 0.3s ease, transform 0.3s ease;
+}
+
+.vslot__pic {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+  width: 100%;
+}
+
+.vslot__pic img { width: 100%; height: 100%; object-fit: contain; }
+
+.vslot__name {
+  font-size: clamp(9px, 1.7vmin, 16px);
+  font-weight: 800;
+  color: var(--muted);
+  line-height: 1;
+}
+
+.vslot.is-gone {
+  background: #f4f4f6;
+  border-style: dashed;
+  border-color: #dcdce2;
+}
+
+.vslot__empty {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  font-size: clamp(24px, 6vmin, 54px);
+  font-weight: 900;
+  color: #c9c9d2;
+}
+
+.vslot.is-back { animation: revealpop 0.45s ease; border-color: #a9d6c0; }
+
+.vanishopts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-rows: minmax(0, 1fr);
+  gap: var(--gap);
+  min-height: 0;
+  transition: opacity 0.25s ease;
+}
+
+/* варианты не вытягиваем по высоте: пусть будут аккуратными карточками */
+.vanishopts .piccard {
+  height: auto;
+  max-height: 100%;
+  align-self: center;
+  justify-self: stretch;
+  aspect-ratio: 1 / 0.92;
+}
+
+.vanishopts .piccard .pic { min-height: 0; }
+
+.vanishopts.is-hidden { opacity: 0; pointer-events: none; }
