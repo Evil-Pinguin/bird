@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+    <meta name="color-scheme" content="light" />
+    <meta name="theme-color" content="#ffffff" />
+    <title>Зимующие птицы — тренажёр</title>
+    <!--BUILD-GUARD-->
+    <style>
+      /*FONTS*/
+      /*STYLES*/
+    </style>
+  </head>
+  <body>
+    <div id="app" data-build-label="__BUILD_LABEL__">
+      <!-- ---------- Старт ---------- -->
+      <section class="screen" id="screen-start" data-screen="start" aria-label="Зимующие птицы">
+        <header class="starttop">
+          <div class="brand">
+            <div class="logo" id="logo" aria-hidden="true"></div>
+            <div class="brand__text">
+              <h1>Зимующие птицы</h1>
+              <div class="sub">Тренажёр: названия, голоса, счёт</div>
+            </div>
+          </div>
+          <div class="starttop__btns">
+            <button class="btn iconbtn" id="start-full" type="button" aria-label="Во весь экран" title="Во весь экран"></button>
+            <button class="btn iconbtn" id="start-settings" type="button" aria-label="Настройки" title="Настройки"></button>
+          </div>
+        </header>
+
+        <div class="showcase" id="showcase" aria-label="Все птички: нажми и послушай название"></div>
+
+        <nav class="sections" id="sections" aria-label="Разделы"></nav>
+
+        <div class="startfoot">
+          <button class="btn btn--primary cta" id="start-all" type="button"></button>
+        </div>
+
+        <div class="build" id="build">сборка</div>
+      </section>
+
+      <!-- ---------- Уровень ---------- -->
+      <section class="screen" id="screen-level" data-screen="level" aria-label="Задание">
+        <header class="topbar">
+          <button class="btn iconbtn" id="lv-home" type="button" aria-label="На главную" title="Главная"></button>
+          <button class="btn iconbtn" id="lv-back" type="button" aria-label="Назад" title="Назад"></button>
+          <div class="prog">
+            <span class="prog__n" id="progress-text">1 / 20</span>
+            <div class="prog__bar" aria-hidden="true"><i id="progress-bar"></i></div>
+          </div>
+          <button class="btn iconbtn" id="lv-full" type="button" aria-label="Во весь экран" title="Во весь экран"></button>
+          <button class="btn iconbtn" id="lv-settings" type="button" aria-label="Настройки" title="Настройки"></button>
+          <button class="skipmini" id="btn-skip-top" type="button" aria-label="Пропустить"></button>
+        </header>
+
+        <div class="qbar">
+          <button class="qbar__play" id="btn-play" type="button" aria-label="Послушать вопрос"></button>
+          <div class="qtext" id="question">Вопрос</div>
+        </div>
+
+        <div class="pex" id="pex" aria-label="Порядок действий: нажми на карточку и послушай"></div>
+
+        <main class="scene" id="scene"></main>
+
+        <footer class="footbar">
+          <button class="btn skipbtn" id="btn-skip" type="button"></button>
+          <div class="status" id="status">Выбери картинку</div>
+          <button class="btn btn--primary nextbtn" id="btn-next" type="button" hidden></button>
+        </footer>
+      </section>
+
+      <!-- ---------- Финал ---------- -->
+      <section class="screen" id="screen-final" data-screen="final" aria-label="Готово">
+        <div class="final__head">
+          <div class="stars" id="final-stars"></div>
+          <h2 class="final__title" id="final-title">Молодец!</h2>
+          <div class="final__meta" id="final-note"></div>
+        </div>
+        <div class="parade" id="final-parade"></div>
+        <div class="final__actions">
+          <button class="btn" id="final-again" type="button"></button>
+          <button class="btn btn--primary" id="final-sections" type="button"></button>
+        </div>
+      </section>
+
+      <!-- ---------- Настройки ---------- -->
+      <div class="modal" id="settings" hidden>
+        <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="set-title">
+          <div class="sheet__head">
+            <h2 id="set-title">Настройки</h2>
+            <button class="btn iconbtn" id="set-close" type="button" aria-label="Закрыть"></button>
+          </div>
+          <div class="sheet__body">
+            <div class="setrow">
+              <div class="setrow__label">Скорость речи</div>
+              <div class="seg" id="set-speed">
+                <button type="button" data-rate="0.72">Медленно</button>
+                <button type="button" data-rate="0.82">Обычно</button>
+                <button type="button" data-rate="1">Быстро</button>
+              </div>
+            </div>
+            <div class="setrow">
+              <div class="setrow__label">Подписи под картинками</div>
+              <button class="switch" data-toggle="labels" type="button" role="switch" aria-checked="true"><i></i></button>
+            </div>
+            <div class="setrow">
+              <div class="setrow__label">Образец в ПЕКС</div>
+              <button class="switch" data-toggle="pexSample" type="button" role="switch" aria-checked="true"><i></i></button>
+            </div>
+            <div class="setrow">
+              <div class="setrow__label">Озвучка при наведении</div>
+              <button class="switch" data-toggle="hover" type="button" role="switch" aria-checked="false"><i></i></button>
+            </div>
+            <div class="setrow">
+              <div class="setrow__label">Звуковые эффекты</div>
+              <button class="switch" data-toggle="sfx" type="button" role="switch" aria-checked="true"><i></i></button>
+            </div>
+            <div class="setrow">
+              <div class="setrow__label">Прыжок к уровню</div>
+              <div class="jump" id="set-jump"></div>
+            </div>
+          </div>
+          <div class="sheet__foot">
+            <button class="btn" id="set-done" type="button">Готово</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <script>
+      /*APP*/
+    </script>
+  </body>
+</html>
